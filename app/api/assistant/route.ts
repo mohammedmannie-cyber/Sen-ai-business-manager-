@@ -83,6 +83,43 @@ async function askOpenAI(apiKey: string, model: string, system: string, history:
   return answer as string;
 }
 
+
+async function askOpenRouter(apiKey: string, model: string, system: string, history: ChatMessage[], message: string) {
+  const siteUrl = process.env.OPENROUTER_SITE_URL;
+  const siteName = process.env.OPENROUTER_SITE_NAME ?? "SEN AI Business Manager";
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${apiKey}`,
+  };
+  if (siteUrl) headers["HTTP-Referer"] = siteUrl;
+  if (siteName) headers["X-Title"] = siteName;
+
+  const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      model,
+      messages: [
+        { role: "system", content: system },
+        ...history,
+        { role: "user", content: message },
+      ],
+      temperature: 0.25,
+      max_tokens: 700,
+    }),
+    signal: AbortSignal.timeout(30000),
+    cache: "no-store",
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    console.error("OpenRouter request failed", response.status, payload?.error?.code ?? "provider_error");
+    throw new Error(response.status === 429 ? "The AI provider is busy or its free usage limit has been reached. Please try again later." : "The AI provider could not complete the request. Check the server-side OpenRouter key and model settings.");
+  }
+  const answer = payload?.choices?.[0]?.message?.content?.trim();
+  if (!answer) throw new Error("The AI provider returned an empty answer. Please try again.");
+  return answer as string;
+}
+
 export async function POST(request: Request) {
   try {
     const supabase = await createClient();
@@ -153,14 +190,19 @@ export async function POST(request: Request) {
     const preferred = (process.env.AI_PROVIDER ?? "gemini").toLowerCase();
     const geminiKey = process.env.GEMINI_API_KEY;
     const openAIKey = process.env.OPENAI_API_KEY;
-    const provider = preferred === "openai"
-      ? (openAIKey ? "openai" : geminiKey ? "gemini" : "")
-      : (geminiKey ? "gemini" : openAIKey ? "openai" : "");
-    if (!provider) return jsonError("The AI brain is not connected yet. Add GEMINI_API_KEY (recommended) or OPENAI_API_KEY to the server environment.", 503);
+    const openRouterKey = process.env.OPENROUTER_API_KEY;
+    const provider = preferred === "openrouter"
+      ? (openRouterKey ? "openrouter" : geminiKey ? "gemini" : openAIKey ? "openai" : "")
+      : preferred === "openai"
+        ? (openAIKey ? "openai" : geminiKey ? "gemini" : openRouterKey ? "openrouter" : "")
+        : (geminiKey ? "gemini" : openRouterKey ? "openrouter" : openAIKey ? "openai" : "");
+    if (!provider) return jsonError("The AI brain is not connected yet. Add GEMINI_API_KEY, OPENROUTER_API_KEY, or OPENAI_API_KEY to the server environment.", 503);
 
     const answer = provider === "gemini"
       ? await askGemini(geminiKey!, process.env.GEMINI_MODEL ?? "gemini-3.8-flash", system, history, message)
-      : await askOpenAI(openAIKey!, process.env.OPENAI_MODEL ?? "gpt-4.1-mini", system, history, message);
+      : provider === "openrouter"
+        ? await askOpenRouter(openRouterKey!, process.env.OPENROUTER_MODEL ?? "openrouter/free", system, history, message)
+        : await askOpenAI(openAIKey!, process.env.OPENAI_MODEL ?? "gpt-4.1-mini", system, history, message);
 
     return NextResponse.json({ answer, provider }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
