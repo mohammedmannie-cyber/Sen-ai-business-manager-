@@ -149,3 +149,21 @@ h1{font:800 clamp(24px,3vw,31px) Manrope,sans-serif;letter-spacing:-1px;margin:7
 .assistant-error{font-size:10px;line-height:1.5;color:#ffe0e3;background:#9b344633;border:1px solid #ffb8c233;border-radius:9px;padding:9px 10px;margin:10px 0;position:relative;z-index:1}
 .prompt-row .send-button:disabled{opacity:.55;cursor:not-allowed}
 .quick-prompts button:disabled{opacity:.5;cursor:not-allowed}
+
+
+/* Owner-verified knowledge and Supabase semantic search */
+.knowledge-panel{margin-bottom:18px}
+.knowledge-form{display:grid;gap:11px;padding:14px;background:#f8faff;border:1px solid #e8edf8;border-radius:12px}
+.knowledge-business-select{margin-bottom:12px}
+.knowledge-form-footer{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.knowledge-form-footer>span{font-size:10px;line-height:1.5;color:#8793a5;max-width:390px}
+.knowledge-form-footer .primary-button{white-space:nowrap}
+.knowledge-list-heading{display:flex;align-items:center;gap:8px;margin:17px 0 9px;font-size:11px;font-weight:700;color:#42516a}
+.knowledge-list-heading span{font-size:9px;color:#6479ca;background:#eef2ff;border-radius:20px;padding:3px 7px}
+.knowledge-list{display:grid;gap:8px}
+.knowledge-item{padding:11px 12px;border:1px solid #edf0f5;border-radius:10px}
+.knowledge-item-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.knowledge-item-top strong{font-size:11px;color:#2d3b53}
+.knowledge-item-top span{font-size:9px;color:#6479ca;background:#f0f3ff;border-radius:20px;padding:4px 7px;text-transform:capitalize;white-space:nowrap}
+.knowledge-item p{font-size:10px;line-height:1.55;color:#7e8a9d;margin:7px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:560px){.knowledge-form-footer{align-items:stretch;flex-direction:column}.knowledge-form-footer .primary-button{width:100%}}
