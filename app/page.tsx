@@ -326,6 +326,117 @@ function AssistantPanel() {
   );
 }
 
+
+type KnowledgeItem = { id: string; title: string; content: string; source_type: string; created_at: string };
+
+function BusinessKnowledgePanel() {
+  const [businesses, setBusinesses] = useState<{id:string;name:string}[]>([]);
+  const [businessId, setBusinessId] = useState("");
+  const [items, setItems] = useState<KnowledgeItem[]>([]);
+  const [title, setTitle] = useState("");
+  const [details, setDetails] = useState("");
+  const [sourceType, setSourceType] = useState("owner_note");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    let alive = true;
+    async function loadBusinesses() {
+      try {
+        const supabase = createClient();
+        const { data: { user }, error: authError } = await supabase.auth.getUser();
+        if (authError) throw authError;
+        if (!user) return;
+        const { data, error: queryError } = await supabase.from("businesses").select("id, name").order("created_at", { ascending: true });
+        if (queryError) throw queryError;
+        if (!alive) return;
+        const rows = data ?? [];
+        setBusinesses(rows);
+        if (rows.length) setBusinessId(rows[0].id);
+      } catch (err) {
+        if (alive) setError(err instanceof Error ? err.message : "Could not load business workspaces.");
+      } finally {
+        if (alive) setLoading(false);
+      }
+    }
+    void loadBusinesses();
+    return () => { alive = false; };
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    async function loadKnowledge() {
+      if (!businessId) { setItems([]); return; }
+      setLoading(true);
+      try {
+        const supabase = createClient();
+        const { data, error: queryError } = await supabase.from("business_knowledge")
+          .select("id, title, content, source_type, created_at")
+          .eq("business_id", businessId).order("created_at", { ascending: false }).limit(20);
+        if (queryError) throw queryError;
+        if (alive) setItems((data ?? []) as KnowledgeItem[]);
+      } catch (err) {
+        if (alive) setError(err instanceof Error ? err.message : "Could not load saved business knowledge.");
+      } finally {
+        if (alive) setLoading(false);
+      }
+    }
+    void loadKnowledge();
+    return () => { alive = false; };
+  }, [businessId]);
+
+  async function addKnowledge(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!businessId || saving) return;
+    setSaving(true); setError(""); setMessage("");
+    try {
+      const supabase = createClient();
+      const { data, error: invokeError } = await supabase.functions.invoke("business-knowledge", {
+        body: { action: "add", businessId, title: title.trim(), content: details.trim(), sourceType },
+      });
+      if (invokeError) throw new Error(invokeError.message || "Could not connect to the Supabase knowledge service.");
+      if (data?.error) throw new Error(data.error);
+      setTitle(""); setDetails("");
+      const { data: rows, error: listError } = await supabase.from("business_knowledge")
+        .select("id, title, content, source_type, created_at")
+        .eq("business_id", businessId).order("created_at", { ascending: false }).limit(20);
+      if (listError) throw listError;
+      setItems((rows ?? []) as KnowledgeItem[]);
+      setMessage("Saved and indexed. SEN AI can now search this verified information by meaning.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save this information.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="panel knowledge-panel">
+      <div className="panel-heading">
+        <div><div className="panel-title">Verified business knowledge</div><div className="panel-subtitle">Add facts SEN AI is allowed to use when answering customers.</div></div>
+        <span className="status-pill">Supabase AI search</span>
+      </div>
+      {businesses.length > 1 && <label className="profile-field knowledge-business-select"><span>Business workspace</span><select value={businessId} onChange={event => setBusinessId(event.target.value)}>{businesses.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>}
+      {loading && businesses.length === 0 ? <div className="empty-note">Loading your workspaces...</div> : businesses.length === 0 ? <div className="empty-note">Create a business workspace first. Only its owner can add verified knowledge.</div> : (
+        <>
+          <form className="knowledge-form" onSubmit={addKnowledge}>
+            <label className="profile-field"><span>Information type</span><select value={sourceType} onChange={event => setSourceType(event.target.value)}><option value="owner_note">Business information</option><option value="product">Product</option><option value="service">Service</option><option value="policy">Business policy</option><option value="faq">Frequently asked question</option></select></label>
+            <label className="profile-field"><span>Title</span><input value={title} onChange={event => setTitle(event.target.value)} maxLength={120} minLength={2} placeholder="e.g. Return policy or Fresh mango juice" required/></label>
+            <label className="profile-field"><span>Verified details</span><textarea value={details} onChange={event => setDetails(event.target.value)} rows={3} maxLength={5000} minLength={2} placeholder="Enter the exact facts, prices, conditions, or answer SEN AI should know. Do not add guesses." required/></label>
+            <div className="knowledge-form-footer"><span>Only the business owner can save these facts. Each entry is converted into a searchable embedding by Supabase.</span><button type="submit" className="primary-button" disabled={saving || !title.trim() || !details.trim()}>{saving ? "Saving and indexing..." : "Save verified information"}</button></div>
+          </form>
+          {error && <div className="workspace-error" role="alert">{error}</div>}
+          {message && <div className="workspace-success" role="status">{message}</div>}
+          <div className="knowledge-list-heading">Saved knowledge <span>{items.length}</span></div>
+          {items.length ? <div className="knowledge-list">{items.map(item => <article className="knowledge-item" key={item.id}><div className="knowledge-item-top"><strong>{item.title}</strong><span>{item.source_type.replace("_", " ")}</span></div><p>{item.content}</p></article>)}</div> : <div className="empty-note">No verified information saved yet. Add a product, service, policy, or business fact above.</div>}
+        </>
+      )}
+    </section>
+  );
+}
+
 const stats = [
   { label: "Total customers", value: "—", note: "Connect your customer data", icon: Users, tint: "#edf1ff", color: "#5572e8" },
   { label: "Messages to review", value: "—", note: "Your inbox will appear here", icon: Mail, tint: "#e9f8f3", color: "#1a9d78" },
@@ -383,7 +494,9 @@ export default function Home() {
 
         <WorkspacePanel />
 
-        <BusinessProfilePanel />\n\n        <section className="stats-grid">
+        <BusinessProfilePanel />
+
+        <BusinessKnowledgePanel />\n\n        <section className="stats-grid">
           {stats.map(({label,value,note,icon:Icon,tint,color})=><div className="stat-card" key={label}><div className="stat-top"><span className="stat-label">{label}</span><span className="stat-icon" style={{background:tint,color}}><Icon size={16}/></span></div><div className="stat-value">{value}</div><div className="stat-foot">{note}</div></div>)}
         </section>
 
