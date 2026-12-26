@@ -496,7 +496,9 @@ export default function Home() {
 
         <BusinessProfilePanel />
 
-        <BusinessKnowledgePanel />\n\n        <section className="stats-grid">
+        <BusinessKnowledgePanel />
+
+        <section className="stats-grid">
           {stats.map(({label,value,note,icon:Icon,tint,color})=><div className="stat-card" key={label}><div className="stat-top"><span className="stat-label">{label}</span><span className="stat-icon" style={{background:tint,color}}><Icon size={16}/></span></div><div className="stat-value">{value}</div><div className="stat-foot">{note}</div></div>)}
         </section>
 
