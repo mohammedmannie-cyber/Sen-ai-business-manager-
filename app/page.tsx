@@ -102,6 +102,138 @@ function WorkspacePanel() {
   );
 }
 
+
+type BusinessProfile = {
+  business_id: string;
+  industry: string;
+  description: string;
+  country_code: string;
+  currency_code: string;
+  timezone: string;
+  preferred_language: "fr" | "en" | "wo" | "ar";
+  ai_approval_mode: "manual_only" | "draft_for_approval" | "auto_approved_actions";
+};
+
+function BusinessProfilePanel() {
+  const [businesses, setBusinesses] = useState<{id:string;name:string}[]>([]);
+  const [businessId, setBusinessId] = useState("");
+  const [profile, setProfile] = useState<Omit<BusinessProfile, "business_id">>({
+    industry: "", description: "", country_code: "SN", currency_code: "XOF",
+    timezone: "Africa/Dakar", preferred_language: "fr", ai_approval_mode: "draft_for_approval"
+  });
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    let alive = true;
+    async function load() {
+      try {
+        const supabase = createClient();
+        const { data: { user }, error: authError } = await supabase.auth.getUser();
+        if (authError) throw authError;
+        if (!user) return;
+        const { data, error: queryError } = await supabase
+          .from("businesses").select("id, name").order("created_at", { ascending: true });
+        if (queryError) throw queryError;
+        if (!alive) return;
+        const rows = data ?? [];
+        setBusinesses(rows);
+        if (rows.length) setBusinessId(rows[0].id);
+      } catch (err) {
+        if (alive) setError(err instanceof Error ? err.message : "Could not load business profiles.");
+      } finally {
+        if (alive) setLoading(false);
+      }
+    }
+    void load();
+    return () => { alive = false; };
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    async function loadProfile() {
+      if (!businessId) return;
+      setError("");
+      setMessage("");
+      setLoading(true);
+      try {
+        const supabase = createClient();
+        const { data, error: queryError } = await supabase
+          .from("business_profiles").select("business_id, industry, description, country_code, currency_code, timezone, preferred_language, ai_approval_mode")
+          .eq("business_id", businessId).maybeSingle();
+        if (queryError) throw queryError;
+        if (!alive) return;
+        setProfile(data ? {
+          industry: data.industry, description: data.description, country_code: data.country_code,
+          currency_code: data.currency_code, timezone: data.timezone,
+          preferred_language: data.preferred_language, ai_approval_mode: data.ai_approval_mode
+        } as Omit<BusinessProfile, "business_id"> : {
+          industry: "", description: "", country_code: "SN", currency_code: "XOF",
+          timezone: "Africa/Dakar", preferred_language: "fr", ai_approval_mode: "draft_for_approval"
+        });
+      } catch (err) {
+        if (alive) setError(err instanceof Error ? err.message : "Could not load this business profile.");
+      } finally {
+        if (alive) setLoading(false);
+      }
+    }
+    void loadProfile();
+    return () => { alive = false; };
+  }, [businessId]);
+
+  function update<K extends keyof Omit<BusinessProfile, "business_id">>(key: K, value: Omit<BusinessProfile, "business_id">[K]) {
+    setProfile(current => ({ ...current, [key]: value }));
+  }
+
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!businessId) return;
+    setSaving(true); setError(""); setMessage("");
+    try {
+      const supabase = createClient();
+      const { error: saveError } = await supabase.from("business_profiles").upsert({
+        business_id: businessId, ...profile,
+        country_code: profile.country_code.trim().toUpperCase(),
+        currency_code: profile.currency_code.trim().toUpperCase()
+      }, { onConflict: "business_id" });
+      if (saveError) throw saveError;
+      setMessage("Business profile saved. SEN AI can use these details as owner-provided business context.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save the business profile.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="panel profile-panel">
+      <div className="panel-heading">
+        <div><div className="panel-title">Business profile & AI permissions</div><div className="panel-subtitle">Tell SEN AI how your business works and choose its approval level.</div></div>
+        <span className="status-pill">Owner controlled</span>
+      </div>
+      {businesses.length > 1 && <label className="profile-field"><span>Choose business</span><select value={businessId} onChange={event => setBusinessId(event.target.value)}>{businesses.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>}
+      {loading ? <div className="empty-note">Loading business profile...</div> : businesses.length === 0 ? <div className="empty-note">Create a business workspace first. Its profile settings will appear here.</div> : (
+        <form className="profile-form" onSubmit={saveProfile}>
+          <div className="profile-form-grid">
+            <label className="profile-field"><span>Industry</span><input value={profile.industry} maxLength={80} onChange={e => update("industry", e.target.value)} placeholder="e.g. Restaurant, retail, hotel"/></label>
+            <label className="profile-field"><span>Country code</span><input value={profile.country_code} maxLength={2} onChange={e => update("country_code", e.target.value.toUpperCase())} placeholder="SN" required/></label>
+            <label className="profile-field"><span>Currency code</span><input value={profile.currency_code} maxLength={3} onChange={e => update("currency_code", e.target.value.toUpperCase())} placeholder="XOF" required/></label>
+            <label className="profile-field"><span>Time zone</span><input value={profile.timezone} maxLength={80} onChange={e => update("timezone", e.target.value)} placeholder="Africa/Dakar" required/></label>
+            <label className="profile-field"><span>Preferred language</span><select value={profile.preferred_language} onChange={e => update("preferred_language", e.target.value as BusinessProfile["preferred_language"])}><option value="fr">French</option><option value="en">English</option><option value="wo">Wolof</option><option value="ar">Arabic</option></select></label>
+            <label className="profile-field"><span>AI approval mode</span><select value={profile.ai_approval_mode} onChange={e => update("ai_approval_mode", e.target.value as BusinessProfile["ai_approval_mode"])}><option value="manual_only">Manual only — AI suggests, owner acts</option><option value="draft_for_approval">Draft for approval — owner approves each action</option><option value="auto_approved_actions">Pre-approved actions only — within owner-set rules</option></select></label>
+          </div>
+          <label className="profile-field"><span>About this business</span><textarea value={profile.description} maxLength={1200} rows={4} onChange={e => update("description", e.target.value)} placeholder="Describe what you sell, your customers, opening hours, and important business rules. Add only information you have verified."/></label>
+          <div className="profile-form-footer"><span>Only the business owner can change these settings. Unknown business facts must still be confirmed.</span><button type="submit" className="primary-button" disabled={saving}>{saving ? "Saving..." : "Save business profile"}</button></div>
+        </form>
+      )}
+      {error && <div className="workspace-error" role="alert">{error}</div>}
+      {message && <div className="workspace-success" role="status">{message}</div>}
+    </section>
+  );
+}
+
 const stats = [
   { label: "Total customers", value: "—", note: "Connect your customer data", icon: Users, tint: "#edf1ff", color: "#5572e8" },
   { label: "Messages to review", value: "—", note: "Your inbox will appear here", icon: Mail, tint: "#e9f8f3", color: "#1a9d78" },
@@ -159,7 +291,9 @@ export default function Home() {
 
         {notice && <div role="status" className="panel" style={{padding:"12px 15px",fontSize:12,color:"#53658a",background:"#f0f4ff",borderColor:"#dce5ff",marginBottom:17}}>{notice}<button onClick={()=>setNotice("")} style={{float:"right",border:0,background:"transparent",color:"#53658a"}} aria-label="Dismiss"><X size={14}/></button></div>}
 
-        <WorkspacePanel />\n\n        <section className="stats-grid">
+        <WorkspacePanel />
+
+        <BusinessProfilePanel />\n\n        <section className="stats-grid">
           {stats.map(({label,value,note,icon:Icon,tint,color})=><div className="stat-card" key={label}><div className="stat-top"><span className="stat-label">{label}</span><span className="stat-icon" style={{background:tint,color}}><Icon size={16}/></span></div><div className="stat-value">{value}</div><div className="stat-foot">{note}</div></div>)}
         </section>
 
