@@ -131,3 +131,21 @@ h1{font:800 clamp(24px,3vw,31px) Manrope,sans-serif;letter-spacing:-1px;margin:7
 .profile-form-footer>span{font-size:10px;line-height:1.5;color:#8793a5;max-width:390px}
 .profile-form-footer .primary-button{white-space:nowrap}
 @media(max-width:560px){.profile-form-grid{grid-template-columns:1fr}.profile-form-footer{align-items:stretch;flex-direction:column}.profile-form-footer .primary-button{width:100%}}
+
+
+/* SEN AI live assistant conversation */
+.assistant-business-select{display:grid;gap:6px;margin:0 0 12px;position:relative;z-index:1}
+.assistant-business-select span{font-size:10px;color:#c4d1e8;font-weight:700}
+.assistant-business-select select{height:37px;border:1px solid #ffffff2b;border-radius:9px;background:#ffffff12;color:#fff;padding:0 10px;font:11px 'DM Sans',sans-serif}
+.assistant-business-select option{color:#17243b;background:#fff}
+.assistant-empty{font-size:11px;line-height:1.5;color:#d0dbed;background:#ffffff10;border:1px solid #ffffff20;border-radius:10px;padding:10px;margin:10px 0}
+.assistant-transcript{display:grid;gap:9px;max-height:320px;overflow:auto;margin:13px 0;padding:2px 2px 8px;position:relative;z-index:1}
+.assistant-message{max-width:94%;padding:10px 12px;border-radius:12px;font-size:11px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.assistant-message>span{display:block;font-size:9px;font-weight:700;letter-spacing:.4px;margin-bottom:4px;opacity:.8}
+.assistant-message p{margin:0}
+.assistant-message.user{justify-self:end;background:#7894f3;color:#fff;border-bottom-right-radius:4px}
+.assistant-message.assistant{justify-self:start;background:#ffffff18;border:1px solid #ffffff20;color:#f2f5fc;border-bottom-left-radius:4px}
+.assistant-thinking{opacity:.75;font-style:italic}
+.assistant-error{font-size:10px;line-height:1.5;color:#ffe0e3;background:#9b344633;border:1px solid #ffb8c233;border-radius:9px;padding:9px 10px;margin:10px 0;position:relative;z-index:1}
+.prompt-row .send-button:disabled{opacity:.55;cursor:not-allowed}
+.quick-prompts button:disabled{opacity:.5;cursor:not-allowed}
