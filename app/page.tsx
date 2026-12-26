@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 import {
   Activity, ArrowUpRight, Bell, Bot, CalendarDays, CheckCircle2, ChevronRight,
-  CircleHelp, Command, CreditCard, LayoutDashboard, Mail, Menu, MessageCircle,
+  CircleHelp, LayoutDashboard, Mail, Menu, MessageCircle,
   Plus, Search, Send, Settings, ShoppingBag, Users, X
 } from "lucide-react";
 
