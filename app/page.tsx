@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { createClient } from "@/lib/supabase/client";
 import {
   Activity, ArrowUpRight, Bell, Bot, CalendarDays, CheckCircle2, ChevronRight,
   CircleHelp, Command, CreditCard, LayoutDashboard, Mail, Menu, MessageCircle,
@@ -15,6 +16,92 @@ const navItems = [
   { label: "Orders", icon: ShoppingBag },
   { label: "Reports", icon: Activity },
 ];
+type Business = { id: string; name: string; slug: string | null; created_at: string };
+
+function WorkspacePanel() {
+  const [businesses, setBusinesses] = useState<Business[]>([]);
+  const [name, setName] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [showForm, setShowForm] = useState(false);
+
+  async function loadBusinesses() {
+    try {
+      const supabase = createClient();
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      if (userError) throw userError;
+      if (!user) {
+        setMessage("Sign in to create and manage your business workspace.");
+        return;
+      }
+      const { data, error: queryError } = await supabase
+        .from("businesses")
+        .select("id, name, slug, created_at")
+        .order("created_at", { ascending: true });
+      if (queryError) throw queryError;
+      setBusinesses((data ?? []) as Business[]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load your business workspace.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => { void loadBusinesses(); }, []);
+
+  async function createBusiness(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const businessName = name.trim();
+    if (businessName.length < 2) {
+      setError("Enter a business name with at least 2 characters.");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    setMessage("");
+    try {
+      const supabase = createClient();
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      if (userError) throw userError;
+      if (!user) throw new Error("Please sign in again before creating a workspace.");
+      const { data, error: insertError } = await supabase
+        .from("businesses")
+        .insert({ name: businessName, owner_id: user.id })
+        .select("id, name, slug, created_at")
+        .single();
+      if (insertError) throw insertError;
+      setBusinesses((current) => [...current, data as Business]);
+      setName("");
+      setShowForm(false);
+      setMessage("Your business workspace has been created. Its owner membership was added securely.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not create your business workspace.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="panel workspace-panel">
+      <div className="panel-heading">
+        <div><div className="panel-title">Your business workspaces</div><div className="panel-subtitle">Each business has its own protected workspace and team membership.</div></div>
+        <span className="status-pill">{loading ? "Loading" : `${businesses.length} business${businesses.length === 1 ? "" : "es"}`}</span>
+      </div>
+      {loading ? <div className="empty-note">Loading your secure workspace...</div> : businesses.length > 0 ? (
+        <div className="workspace-list">
+          {businesses.map((business) => <div className="workspace-business" key={business.id}><div className="workspace-business-icon"><Bot size={17}/></div><div className="workspace-business-copy"><strong>{business.name}</strong><span>Owner workspace · Created {new Date(business.created_at).toLocaleDateString()}</span></div><span className="workspace-secure"><CheckCircle2 size={14}/> Protected</span></div>)}
+        </div>
+      ) : <div className="empty-note">You have not created a business workspace yet. Start by adding your shop, restaurant, company, or other business.</div>}
+      {error && <div className="workspace-error" role="alert">{error}</div>}
+      {message && <div className="workspace-success" role="status">{message}</div>}
+      {showForm && <form className="workspace-form" onSubmit={createBusiness}><label htmlFor="business-name">Business name</label><input id="business-name" value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Dakar Fresh Market" maxLength={120} required/><div className="workspace-form-actions"><button type="button" className="workspace-cancel" onClick={() => setShowForm(false)}>Cancel</button><button type="submit" className="primary-button" disabled={saving}>{saving ? "Creating..." : "Create workspace"}</button></div></form>}
+      {!showForm && <button className="workspace-add" onClick={() => { setError(""); setMessage(""); setShowForm(true); }}><Plus size={15}/> Add a business workspace</button>}
+    </section>
+  );
+}
+
 const stats = [
   { label: "Total customers", value: "—", note: "Connect your customer data", icon: Users, tint: "#edf1ff", color: "#5572e8" },
   { label: "Messages to review", value: "—", note: "Your inbox will appear here", icon: Mail, tint: "#e9f8f3", color: "#1a9d78" },
@@ -72,7 +159,7 @@ export default function Home() {
 
         {notice && <div role="status" className="panel" style={{padding:"12px 15px",fontSize:12,color:"#53658a",background:"#f0f4ff",borderColor:"#dce5ff",marginBottom:17}}>{notice}<button onClick={()=>setNotice("")} style={{float:"right",border:0,background:"transparent",color:"#53658a"}} aria-label="Dismiss"><X size={14}/></button></div>}
 
-        <section className="stats-grid">
+        <WorkspacePanel />\n\n        <section className="stats-grid">
           {stats.map(({label,value,note,icon:Icon,tint,color})=><div className="stat-card" key={label}><div className="stat-top"><span className="stat-label">{label}</span><span className="stat-icon" style={{background:tint,color}}><Icon size={16}/></span></div><div className="stat-value">{value}</div><div className="stat-foot">{note}</div></div>)}
         </section>
 
