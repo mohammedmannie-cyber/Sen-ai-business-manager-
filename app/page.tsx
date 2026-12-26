@@ -234,6 +234,98 @@ function BusinessProfilePanel() {
   );
 }
 
+
+type AssistantMessage = { role: "user" | "assistant"; content: string };
+
+function AssistantPanel() {
+  const [businesses, setBusinesses] = useState<{id:string;name:string}[]>([]);
+  const [businessId, setBusinessId] = useState("");
+  const [messages, setMessages] = useState<AssistantMessage[]>([]);
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [provider, setProvider] = useState("");
+
+  useEffect(() => {
+    let alive = true;
+    async function loadBusinesses() {
+      try {
+        const supabase = createClient();
+        const { data: { user }, error: authError } = await supabase.auth.getUser();
+        if (authError) throw authError;
+        if (!user) return;
+        const { data, error: queryError } = await supabase
+          .from("businesses").select("id, name").order("created_at", { ascending: true });
+        if (queryError) throw queryError;
+        if (!alive) return;
+        const rows = data ?? [];
+        setBusinesses(rows);
+        if (rows.length) setBusinessId(rows[0].id);
+      } catch (err) {
+        if (alive) setError(err instanceof Error ? err.message : "Could not load your business workspaces.");
+      }
+    }
+    void loadBusinesses();
+    return () => { alive = false; };
+  }, []);
+
+  async function ask(event?: FormEvent<HTMLFormElement>, suggested?: string) {
+    event?.preventDefault();
+    const question = (suggested ?? input).trim();
+    if (!question || loading) return;
+    if (!businessId) {
+      setError("Create a business workspace and sign in before chatting with SEN AI.");
+      return;
+    }
+    const previous = messages.slice(-6);
+    setMessages(current => [...current, { role: "user", content: question }]);
+    setInput("");
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch("/api/assistant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ businessId, message: question, history: previous }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error ?? "SEN AI could not answer. Please try again.");
+      setProvider(result.provider ?? "");
+      setMessages(current => [...current, { role: "assistant", content: result.answer }]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "SEN AI could not answer. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <section className="panel assistant-panel">
+      <div className="assistant-top">
+        <div className="robot"><Bot size={25}/></div>
+        <div><div className="assistant-title">Meet your SEN AI assistant</div><div className="online">● Secure business assistant {provider ? "· " + (provider === "gemini" ? "Gemini" : "OpenAI") : "· waiting for AI key"}</div></div>
+      </div>
+      <p className="assistant-copy">Ask questions, plan work, or draft customer replies. SEN AI reads only the selected workspace profile for now. Products, customer records, inboxes and orders are not connected yet.</p>
+      {businesses.length > 1 && <label className="assistant-business-select"><span>Business workspace</span><select value={businessId} onChange={event => {setBusinessId(event.target.value);setMessages([]);setError("");}}>{businesses.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>}
+      {businesses.length === 0 && <div className="assistant-empty">Create a business workspace above to start a private conversation.</div>}
+      {messages.length > 0 && <div className="assistant-transcript" role="log" aria-live="polite">
+        {messages.map((item, index) => <div className={"assistant-message " + item.role} key={index}><span>{item.role === "assistant" ? "SEN AI" : "You"}</span><p>{item.content}</p></div>)}
+        {loading && <div className="assistant-message assistant"><span>SEN AI</span><p className="assistant-thinking">Thinking...</p></div>}
+      </div>}
+      {error && <div className="assistant-error" role="alert">{error}</div>}
+      <form className="prompt-row" onSubmit={ask}>
+        <input className="prompt-input" value={input} onChange={event => setInput(event.target.value)} placeholder="Ask SEN AI about your business..." maxLength={2000} disabled={loading || businesses.length === 0}/>
+        <button className="send-button" type="submit" aria-label="Send message" disabled={loading || !input.trim() || !businessId}><Send size={16}/></button>
+      </form>
+      <div className="quick-prompts">
+        <button type="button" onClick={() => void ask(undefined, "Help me organize today's tasks")} disabled={loading || !businessId}>Organize my day</button>
+        <button type="button" onClick={() => void ask(undefined, "Help me draft a polite customer reply")} disabled={loading || !businessId}>Draft a customer reply</button>
+        <button type="button" onClick={() => void ask(undefined, "Summarize the business information you know")} disabled={loading || !businessId}>Business summary</button>
+      </div>
+    </section>
+  );
+}
+
 const stats = [
   { label: "Total customers", value: "—", note: "Connect your customer data", icon: Users, tint: "#edf1ff", color: "#5572e8" },
   { label: "Messages to review", value: "—", note: "Your inbox will appear here", icon: Mail, tint: "#e9f8f3", color: "#1a9d78" },
@@ -243,11 +335,9 @@ const stats = [
 
 export default function Home() {
   const [active, setActive] = useState("Overview");
-  const [prompt, setPrompt] = useState("");
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const choose = (label: string) => { setActive(label); setMobileOpen(false); if (label !== "Overview") setNotice(label + " workspace is being prepared. Connect your business data to activate it."); else setNotice(""); };
-  const ask = () => { if (!prompt.trim()) return; setNotice("AI connection is not configured yet. Your request is ready for the next setup step."); setPrompt(""); };
 
   return (
     <div className="app-shell">
@@ -299,12 +389,7 @@ export default function Home() {
 
         <div className="content-grid">
           <div>
-            <section className="panel assistant-panel">
-              <div className="assistant-top"><div className="robot"><Bot size={25}/></div><div><div className="assistant-title">Meet your SEN AI assistant</div><div className="online">● Workspace assistant ready</div></div></div>
-              <p className="assistant-copy">Ask questions about your business, prepare customer replies, organize daily work, and understand what needs your attention. Your assistant will use your verified business information.</p>
-              <div className="prompt-row"><input className="prompt-input" value={prompt} onChange={e=>setPrompt(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")ask()}} placeholder="Ask SEN AI about your business..."/><button className="send-button" onClick={ask} aria-label="Send message"><Send size={16}/></button></div>
-              <div className="quick-prompts"><button onClick={()=>setPrompt("Help me organize today's tasks")}>Organize my day</button><button onClick={()=>setPrompt("Help me reply to a customer")}>Reply to a customer</button><button onClick={()=>setPrompt("Summarize my business activity")}>Business summary</button></div>
-            </section>
+            <AssistantPanel />
 
             <section className="panel">
               <div className="panel-heading"><div><div className="panel-title">Recent activity</div><div className="panel-subtitle">A clear view of what is happening in your business</div></div><button className="text-link" onClick={()=>choose("Reports")}>View all <ChevronRight size={13} style={{display:"inline",verticalAlign:"-3px"}}/></button></div>
