@@ -20,36 +20,38 @@ function jsonError(message: string, status: number) {
 }
 
 async function askGemini(apiKey: string, model: string, system: string, history: ChatMessage[], message: string) {
-  const contents = [
-    ...history.map((item) => ({
-      role: item.role === "assistant" ? "model" : "user",
-      parts: [{ text: item.content }],
-    })),
-    { role: "user", parts: [{ text: message }] },
-  ];
-  const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: system }] },
-        contents,
-        generationConfig: { temperature: 0.25, maxOutputTokens: 700 },
-      }),
-      signal: AbortSignal.timeout(30000),
-      cache: "no-store",
-    }
-  );
+  // The Interactions API is Google's current recommended interface.
+  // Keep requests stateless so SEN AI does not rely on provider-stored chat history.
+  const conversation = [
+    ...history.map((item) => `${item.role === "assistant" ? "SEN AI" : "User"}: ${item.content}`),
+    `User: ${message}`,
+  ].join("\n\n");
+  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+    body: JSON.stringify({
+      model,
+      system_instruction: system,
+      input: conversation,
+      store: false,
+    }),
+    signal: AbortSignal.timeout(30000),
+    cache: "no-store",
+  });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
-    console.error("Gemini request failed", response.status, payload?.error?.status ?? "provider_error");
+    console.error("Gemini request failed", response.status, payload?.error?.code ?? "provider_error");
     throw new Error(response.status === 429 ? "The AI provider is busy or its usage limit has been reached. Please try again later." : "The AI provider could not complete the request. Check the server-side Gemini key and model settings.");
   }
-  const answer = payload?.candidates?.[0]?.content?.parts
-    ?.map((part: { text?: string }) => part.text ?? "")
-    .join("\n")
-    .trim();
+  const answer = Array.isArray(payload?.steps)
+    ? payload.steps
+        .filter((step: { type?: string }) => step.type === "model_output")
+        .flatMap((step: { content?: { type?: string; text?: string }[] }) => step.content ?? [])
+        .filter((part: { type?: string; text?: string }) => part.type === "text" && typeof part.text === "string")
+        .map((part: { text: string }) => part.text)
+        .join("\n")
+        .trim()
+    : "";
   if (!answer) throw new Error("The AI provider returned an empty answer. Please try again.");
   return answer as string;
 }
@@ -157,7 +159,7 @@ export async function POST(request: Request) {
     if (!provider) return jsonError("The AI brain is not connected yet. Add GEMINI_API_KEY (recommended) or OPENAI_API_KEY to the server environment.", 503);
 
     const answer = provider === "gemini"
-      ? await askGemini(geminiKey!, process.env.GEMINI_MODEL ?? "gemini-2.5-flash", system, history, message)
+      ? await askGemini(geminiKey!, process.env.GEMINI_MODEL ?? "gemini-3.8-flash", system, history, message)
       : await askOpenAI(openAIKey!, process.env.OPENAI_MODEL ?? "gpt-4.1-mini", system, history, message);
 
     return NextResponse.json({ answer, provider }, { headers: { "Cache-Control": "no-store" } });
