@@ -125,8 +125,9 @@ export async function POST(request: Request) {
     const { data: knowledgeData, error: knowledgeError } = await supabase.functions.invoke("business-knowledge", {
       body: { action: "search", businessId, query: message },
     });
-    if (knowledgeError) {
-      console.error("Supabase business knowledge search failed", knowledgeError.message);
+    if (knowledgeError || knowledgeData?.error) {
+      console.error("Supabase business knowledge search failed", knowledgeError?.message ?? knowledgeData?.error ?? "unknown_error");
+      return jsonError("SEN AI could not reach this business's verified knowledge. Please try again; it will not answer from an incomplete business context.", 503);
     }
     const knowledge = Array.isArray(knowledgeData?.results) ? knowledgeData.results : [];
     const knowledgeContext = knowledge.length
