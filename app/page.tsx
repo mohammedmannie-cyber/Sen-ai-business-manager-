@@ -6,7 +6,7 @@ import "./mobile.css";
 
 const ROBOT = "https://media.easy-peasy.ai/8d7177bc-dc15-4f04-ac4d-cb7e09b72cd9/ff3cefb4-59e3-4e3c-91d7-3ae90422ca63_medium.webp";
 
-function cleanSourceUrl(value: unknown): string { const raw=String(value??"").trim(); const markdown=raw.match(/^\\[[^\\]]*\\]\\((https?:\\/\\/[^\\s)]+)\\)$/); const candidate=markdown?markdown[1]:raw; try { const url=new URL(candidate); return url.protocol==="https:"||url.protocol==="http:"?url.toString():""; } catch { return ""; } }
+function cleanSourceUrl(value: unknown): string { const raw=String(value??"").trim(); const marker=raw.indexOf("]("); const candidate=marker>=0&&raw.endsWith(")")?raw.slice(marker+2,-1):raw; try { const url=new URL(candidate); return url.protocol==="https:"||url.protocol==="http:"?url.toString():""; } catch { return ""; } }
 function parseBranch(value: unknown): Record<string, unknown> | null { if (value && typeof value === "object" && !Array.isArray(value)) return value as Record<string, unknown>; if (typeof value === "string") { try { const parsed=JSON.parse(value); return parsed && typeof parsed === "object" ? parsed as Record<string, unknown> : null; } catch { return null; } } return null; }
 
 type Business = { id: string; name: string; business_type: string; website: string | null; knowledge: Record<string, unknown> | null; created_at: string };
