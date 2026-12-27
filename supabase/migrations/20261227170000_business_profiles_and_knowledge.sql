@@ -98,10 +98,10 @@ as $$
     bk.title,
     bk.content,
     bk.source_type,
-    1 - (bk.embedding <=> query_embedding) as similarity
+    1 - (bk.embedding OPERATOR(extensions.<=>) query_embedding) as similarity
   from public.business_knowledge bk
   where bk.business_id = target_business_id
-  order by bk.embedding <=> query_embedding
+  order by bk.embedding OPERATOR(extensions.<=>) query_embedding
   limit greatest(1, least(coalesce(match_count, 5), 10));
 $$;
 
