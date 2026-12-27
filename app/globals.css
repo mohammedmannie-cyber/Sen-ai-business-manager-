@@ -167,3 +167,55 @@ h1{font:800 clamp(24px,3vw,31px) Manrope,sans-serif;letter-spacing:-1px;margin:7
 .knowledge-item-top span{font-size:9px;color:#6479ca;background:#f0f3ff;border-radius:20px;padding:4px 7px;text-transform:capitalize;white-space:nowrap}
 .knowledge-item p{font-size:10px;line-height:1.55;color:#7e8a9d;margin:7px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:560px){.knowledge-form-footer{align-items:stretch;flex-direction:column}.knowledge-form-footer .primary-button{width:100%}}
+
+
+/* Mobile dashboard treatment based on the approved SEN AI reference. Desktop styles remain unchanged. */
+.mobile-brand{display:none}
+.mobile-welcome{display:none}
+@media(max-width:780px){
+  html,body{background:#f1f1fb}
+  .main-area{padding:0 14px calc(92px + env(safe-area-inset-bottom));max-width:520px}
+  .topbar{margin:0 -14px 17px;padding:13px 16px;background:#17243b;min-height:66px;color:#fff;box-shadow:0 5px 18px #17243b18}
+  .mobile-brand{display:flex;align-items:center;gap:9px;min-width:0}
+  .mobile-brand-mark{width:36px;height:36px;border-radius:12px;background:linear-gradient(145deg,#6d8cff,#3d5fdf);display:grid;place-items:center;color:#fff}
+  .mobile-brand strong{display:block;color:#fff;font:800 15px Manrope,sans-serif;letter-spacing:.3px}
+  .mobile-brand small{display:block;color:#aebbd0;font-size:8px;letter-spacing:1.3px;margin-top:2px}
+  .senegal-flag{font-size:18px;margin-left:2px}
+  .crumb{display:none}
+  .top-actions{margin-left:auto;gap:8px}
+  .top-actions .icon-button{width:35px;height:35px;background:#ffffff12;border-color:#ffffff24;color:#fff;border-radius:11px}
+  .top-actions .mobile-menu{display:none}
+  .page-heading{margin:0 0 14px;padding:2px 2px;gap:10px}
+  .page-heading .eyebrow{font-size:9px;letter-spacing:1.25px;color:#7783a0}
+  .page-heading h1{font-size:23px;line-height:1.2;margin:5px 0;color:#192842}
+  .page-heading .subheading{font-size:11px;line-height:1.5}
+  .page-heading>.primary-button{display:none}
+  .mobile-welcome{display:flex;position:relative;overflow:hidden;align-items:center;justify-content:space-between;gap:10px;min-height:174px;margin:0 0 16px;padding:19px 17px;border-radius:19px;background:linear-gradient(125deg,#172b4d 0%,#263f70 72%,#35528a 100%);color:#fff;box-shadow:0 9px 22px #20365d20}
+  .mobile-welcome:after{content:"";position:absolute;width:160px;height:160px;border:1px solid #ffffff18;border-radius:50%;right:-46px;top:-70px;box-shadow:0 0 0 20px #ffffff08,0 0 0 40px #ffffff05}
+  .mobile-welcome-copy{position:relative;z-index:1;max-width:270px}
+  .mobile-welcome-kicker{font-size:8px;letter-spacing:1.35px;font-weight:800;color:#aebfff}
+  .mobile-welcome h2{font:800 19px/1.2 Manrope,sans-serif;letter-spacing:-.45px;margin:7px 0}
+  .mobile-welcome p{font-size:10px;line-height:1.5;color:#d1dced;margin:0 0 12px}
+  .mobile-welcome button{display:inline-flex;align-items:center;gap:7px;border:0;border-radius:9px;background:#829cff;color:#122447;padding:9px 11px;font-size:10px;font-weight:800}
+  .mobile-robot{position:relative;z-index:1;flex:0 0 78px;width:78px;height:78px;border-radius:25px;background:#ffffff14;border:1px solid #ffffff26;color:#d7e2ff;display:grid;place-items:center;transform:rotate(4deg)}
+  .mobile-robot span{position:absolute;right:-5px;bottom:-5px;padding:4px 6px;border-radius:7px;background:#f4d34e;color:#20365d;font-size:8px;font-weight:900}
+  .stats-grid{gap:9px;margin:0 0 15px}
+  .stat-card{border-radius:14px;padding:12px 13px;box-shadow:0 3px 12px #24375b08}
+  .stat-label{font-size:9px;line-height:1.35}
+  .stat-icon{width:28px;height:28px;border-radius:9px}
+  .stat-value{font-size:21px;margin:8px 0 3px}
+  .stat-foot{font-size:9px;line-height:1.35}
+  .panel{border-radius:15px;box-shadow:0 3px 12px #24375b08}
+  .panel-title{font-size:14px}
+  .panel-subtitle{font-size:10px;line-height:1.45}
+  .workspace-panel,.profile-panel,.knowledge-panel{margin-bottom:13px}
+  .mobile-nav{padding-top:8px;background:#fff;border-top:1px solid #e7e9f2;box-shadow:0 -7px 22px #17243b0d}
+  .mobile-nav button{min-width:54px;font-size:9px}
+  .mobile-nav button.active{color:#4268e8}
+}
+@media(max-width:380px){
+  .mobile-welcome{padding:16px 14px;min-height:165px}
+  .mobile-welcome h2{font-size:17px}
+  .mobile-robot{flex-basis:66px;width:66px;height:66px}
+  .mobile-robot svg{width:44px;height:44px}
+}
