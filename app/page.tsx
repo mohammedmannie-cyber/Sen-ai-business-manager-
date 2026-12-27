@@ -617,10 +617,6 @@ export default function Home() {
 
         {notice && <div role="status" className="panel" style={{padding:"12px 15px",fontSize:12,color:"#53658a",background:"#f0f4ff",borderColor:"#dce5ff",marginBottom:17}}>{notice}<button onClick={()=>setNotice("")} style={{float:"right",border:0,background:"transparent",color:"#53658a"}} aria-label="Dismiss"><X size={14}/></button></div>}
 
-        <section className="mobile-welcome">
-          <div className="mobile-welcome-copy"><span className="mobile-welcome-kicker">YOUR BUSINESS ASSISTANT</span><h2>Your business. One smart place.</h2><p>Let SEN AI help you organize your work, understand your business, and prepare customer replies.</p><button type="button" onClick={() => choose("AI Assistant")}>Talk to SEN AI <ArrowUpRight size={15}/></button></div>
-          <div className="mobile-robot" aria-hidden="true"><Bot size={52} strokeWidth={1.6}/><span>AI</span></div>
-        </section>
 
         <WorkspacePanel />
 
