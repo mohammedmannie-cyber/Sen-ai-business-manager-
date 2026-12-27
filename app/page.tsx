@@ -305,7 +305,7 @@ function AssistantPanel() {
         <div className="robot"><Bot size={25}/></div>
         <div><div className="assistant-title">Meet your SEN AI assistant</div><div className="online">● Secure business assistant {provider ? "· " + (provider === "gemini" ? "Gemini" : "OpenAI") : "· waiting for AI key"}</div></div>
       </div>
-      <p className="assistant-copy">Ask questions, plan work, or draft customer replies. SEN AI reads only the selected workspace profile for now. Products, customer records, inboxes and orders are not connected yet.</p>
+      <p className="assistant-copy">Ask questions, plan work, and draft customer replies. SEN AI uses the selected business profile and searches its verified Supabase knowledge. Live products, customer records, inboxes and orders are not connected yet.</p>
       {businesses.length > 1 && <label className="assistant-business-select"><span>Business workspace</span><select value={businessId} onChange={event => {setBusinessId(event.target.value);setMessages([]);setError("");}}>{businesses.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>}
       {businesses.length === 0 && <div className="assistant-empty">Create a business workspace above to start a private conversation.</div>}
       {messages.length > 0 && <div className="assistant-transcript" role="log" aria-live="polite">
