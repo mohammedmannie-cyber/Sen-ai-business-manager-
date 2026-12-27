@@ -87,7 +87,7 @@ async function askOpenRouter(apiKey: string, model: string, system: string, hist
   const text = typeof answer === "string"
     ? answer.trim()
     : Array.isArray(answer)
-      ? answer.filter((part: { type?: string; text?: string }) => part.type === "text" && typeof part.text === "string").map((part: { text: string }) => part.text).join("\\n").trim()
+      ? answer.filter((part: { type?: string; text?: string }) => part.type === "text" && typeof part.text === "string").map((part: { text: string }) => part.text).join("\n").trim()
       : "";
   if (!text) throw new Error("OpenRouter returned an empty answer. Please try again.");
   return text;
