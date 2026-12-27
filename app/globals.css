@@ -169,53 +169,70 @@ h1{font:800 clamp(24px,3vw,31px) Manrope,sans-serif;letter-spacing:-1px;margin:7
 @media(max-width:560px){.knowledge-form-footer{align-items:stretch;flex-direction:column}.knowledge-form-footer .primary-button{width:100%}}
 
 
-/* Mobile dashboard treatment based on the approved SEN AI reference. Desktop styles remain unchanged. */
-.mobile-brand{display:none}
-.mobile-welcome{display:none}
+
+/* Screenshot-matched mobile application shell. Replaces the previous assistant-card mobile concept. */
+.reference-mobile-app{display:none}
 @media(max-width:780px){
-  html,body{background:#f1f1fb}
-  .main-area{padding:0 14px calc(92px + env(safe-area-inset-bottom));max-width:520px}
-  .topbar{margin:0 -14px 17px;padding:13px 16px;background:#17243b;min-height:66px;color:#fff;box-shadow:0 5px 18px #17243b18}
-  .mobile-brand{display:flex;align-items:center;gap:9px;min-width:0}
-  .mobile-brand-mark{width:36px;height:36px;border-radius:12px;background:linear-gradient(145deg,#6d8cff,#3d5fdf);display:grid;place-items:center;color:#fff}
-  .mobile-brand strong{display:block;color:#fff;font:800 15px Manrope,sans-serif;letter-spacing:.3px}
-  .mobile-brand small{display:block;color:#aebbd0;font-size:8px;letter-spacing:1.3px;margin-top:2px}
-  .senegal-flag{font-size:18px;margin-left:2px}
+  .main-area{padding:0 0 calc(92px + env(safe-area-inset-bottom));max-width:none;background:#f4f4ff;min-height:100vh}
+  .topbar{margin:0;padding:18px 28px 20px;background:#141d3e;min-height:94px;color:#fff;box-shadow:none}
+  .mobile-brand{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+  .reference-brand-line{display:flex;align-items:center;gap:7px;color:#fff;font-size:25px;line-height:1.1;font-weight:800}
+  .reference-brand-line strong{font-weight:800}
+  .reference-brand-line strong b{color:#438df5}
+  .reference-brand-line span{font-size:20px}
+  .reference-business-name{font-size:16px;color:#fff;line-height:1.25}
   .crumb{display:none}
   .top-actions{margin-left:auto;gap:8px}
-  .top-actions .icon-button{width:35px;height:35px;background:#ffffff12;border-color:#ffffff24;color:#fff;border-radius:11px}
-  .top-actions .mobile-menu{display:none}
-  .page-heading{margin:0 0 14px;padding:2px 2px;gap:10px}
-  .page-heading .eyebrow{font-size:9px;letter-spacing:1.25px;color:#7783a0}
-  .page-heading h1{font-size:23px;line-height:1.2;margin:5px 0;color:#192842}
-  .page-heading .subheading{font-size:11px;line-height:1.5}
-  .page-heading>.primary-button{display:none}
-  .mobile-welcome{display:flex;position:relative;overflow:hidden;align-items:center;justify-content:space-between;gap:10px;min-height:174px;margin:0 0 16px;padding:19px 17px;border-radius:19px;background:linear-gradient(125deg,#172b4d 0%,#263f70 72%,#35528a 100%);color:#fff;box-shadow:0 9px 22px #20365d20}
-  .mobile-welcome:after{content:"";position:absolute;width:160px;height:160px;border:1px solid #ffffff18;border-radius:50%;right:-46px;top:-70px;box-shadow:0 0 0 20px #ffffff08,0 0 0 40px #ffffff05}
-  .mobile-welcome-copy{position:relative;z-index:1;max-width:270px}
-  .mobile-welcome-kicker{font-size:8px;letter-spacing:1.35px;font-weight:800;color:#aebfff}
-  .mobile-welcome h2{font:800 19px/1.2 Manrope,sans-serif;letter-spacing:-.45px;margin:7px 0}
-  .mobile-welcome p{font-size:10px;line-height:1.5;color:#d1dced;margin:0 0 12px}
-  .mobile-welcome button{display:inline-flex;align-items:center;gap:7px;border:0;border-radius:9px;background:#829cff;color:#122447;padding:9px 11px;font-size:10px;font-weight:800}
-  .mobile-robot{position:relative;z-index:1;flex:0 0 78px;width:78px;height:78px;border-radius:25px;background:#ffffff14;border:1px solid #ffffff26;color:#d7e2ff;display:grid;place-items:center;transform:rotate(4deg)}
-  .mobile-robot span{position:absolute;right:-5px;bottom:-5px;padding:4px 6px;border-radius:7px;background:#f4d34e;color:#20365d;font-size:8px;font-weight:900}
-  .stats-grid{gap:9px;margin:0 0 15px}
-  .stat-card{border-radius:14px;padding:12px 13px;box-shadow:0 3px 12px #24375b08}
-  .stat-label{font-size:9px;line-height:1.35}
-  .stat-icon{width:28px;height:28px;border-radius:9px}
-  .stat-value{font-size:21px;margin:8px 0 3px}
-  .stat-foot{font-size:9px;line-height:1.35}
-  .panel{border-radius:15px;box-shadow:0 3px 12px #24375b08}
-  .panel-title{font-size:14px}
-  .panel-subtitle{font-size:10px;line-height:1.45}
-  .workspace-panel,.profile-panel,.knowledge-panel{margin-bottom:13px}
-  .mobile-nav{padding-top:8px;background:#fff;border-top:1px solid #e7e9f2;box-shadow:0 -7px 22px #17243b0d}
-  .mobile-nav button{min-width:54px;font-size:9px}
-  .mobile-nav button.active{color:#4268e8}
+  .top-actions .date-chip,.top-actions button[aria-label="Search"],.top-actions .mobile-menu{display:none}
+  .top-actions .icon-button{width:38px;height:38px;background:transparent;border:0;color:#fff}
+  .reference-mobile-app{display:block;padding:18px 28px 112px;background:#f4f4ff;min-height:calc(100vh - 94px)}
+  .main-area>.reference-mobile-app~*{display:none!important}
+  .main-area>.page-heading,.main-area>.panel,.main-area>.workspace-panel,.main-area>.profile-panel,.main-area>.knowledge-panel,.main-area>.stats-grid,.main-area>.content-grid,.main-area>.mobile-welcome,.main-area>[role="status"]{display:none!important}
+  .reference-welcome{display:flex;align-items:center;gap:16px;background:#dce3ff;border-radius:24px;padding:18px 16px;margin-bottom:18px;min-height:170px}
+  .reference-robot-art{width:43%;min-width:110px;height:145px;display:grid;place-items:center;color:#175ed8;background:linear-gradient(145deg,#d5e1ff,#9ebaff);border-radius:20px;overflow:hidden}
+  .reference-welcome-copy{flex:1;min-width:0}
+  .reference-welcome-copy h1{font-size:20px;line-height:1.25;font-weight:800;margin:0 0 7px;color:#111b3d}
+  .reference-welcome-copy p{font-size:12px;line-height:1.45;color:#5e6a76;margin:0}
+  .reference-analytics{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:17px 0;margin-bottom:15px}
+  .reference-analytics strong{font-size:14px;color:#111b3d}
+  .reference-analytics p{font-size:11px;line-height:1.4;color:#66737c;margin:5px 0 0}
+  .reference-analytics button,.reference-empty-inbox button{border:0;border-radius:13px;background:#1955f5;color:#fff;font-size:12px;font-weight:700;padding:13px 16px;white-space:nowrap}
+  .reference-stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:17px}
+  .reference-stat{border-radius:23px;padding:15px 16px;min-height:124px;display:flex;flex-direction:column;gap:5px;color:#111b3d}
+  .reference-stat span{font-size:14px;line-height:1.3}
+  .reference-stat strong{font-size:27px;line-height:1.1;font-weight:800}
+  .reference-stat small{font-size:10px;line-height:1.3;color:#47705f}
+  .reference-stat.messages{background:#dceeff}.reference-stat.orders{background:#d9f5e8}
+  .reference-stat.reservations{background:#ffead9}.reference-stat.customers{background:#ece0ff}
+  .reference-business-tools,.reference-inbox,.reference-connect,.reference-reports{background:#fff;border-radius:23px;padding:18px 17px;margin-bottom:20px}
+  .reference-business-tools h2,.reference-inbox h1,.reference-connect h1,.reference-reports h1{font-size:19px;font-weight:800;color:#111b3d;margin:0 0 15px}
+  .reference-business-tools button{width:100%;display:flex;justify-content:space-between;align-items:center;padding:14px 0;border:0;border-top:1px solid #e8eafa;background:#fff;color:#111b3d;font-size:14px;text-align:left}
+  .reference-business-tools button span{color:#1955f5;font-size:11px;font-weight:700}
+  .reference-inbox{min-height:350px}
+  .reference-live-dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:#12bd36;vertical-align:2px;margin-left:4px}
+  .reference-empty-inbox{text-align:center;padding:44px 10px 20px}
+  .reference-empty-icon{font-size:42px}
+  .reference-empty-inbox h2{font-size:16px;color:#111b3d;margin:14px 0 8px}
+  .reference-empty-inbox p,.reference-reports>p,.reference-connect>p{font-size:13px;line-height:1.55;color:#66737c;margin:0 0 18px}
+  .reference-report-card{display:flex;justify-content:space-between;gap:12px;padding:15px 0;border-top:1px solid #e8eafa;color:#111b3d;font-size:13px}
+  .reference-report-card span{color:#8a94a5;font-size:11px}
+  .reference-provider{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #e8eafa}
+  .reference-provider:last-child{border-bottom:0}
+  .reference-provider-mark{width:52px;height:52px;flex:0 0 52px;border-radius:17px;display:grid;place-items:center;color:#fff;font-size:21px;font-weight:800}
+  .reference-provider strong{flex:1;min-width:0;color:#111b3d;font-size:16px}
+  .reference-provider button{border:0;border-radius:14px;background:#1955f5;color:#fff;padding:13px 17px;font-size:12px;font-weight:700}
+  .reference-bottom-nav{position:fixed;z-index:30;left:0;right:0;bottom:0;display:flex;justify-content:space-around;gap:3px;padding:9px 6px calc(9px + env(safe-area-inset-bottom));background:#141d3e}
+  .reference-bottom-nav button{flex:1;min-width:0;min-height:62px;border:0;border-radius:19px;background:transparent;color:#aab0c5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:600}
+  .reference-bottom-nav button span{font-size:19px;line-height:1.1}
+  .reference-bottom-nav button.active{background:#1955f5;color:#fff}
 }
-@media(max-width:380px){
-  .mobile-welcome{padding:16px 14px;min-height:165px}
-  .mobile-welcome h2{font-size:17px}
-  .mobile-robot{flex-basis:66px;width:66px;height:66px}
-  .mobile-robot svg{width:44px;height:44px}
+@media(max-width:390px){
+  .reference-mobile-app{padding-left:18px;padding-right:18px}
+  .topbar{padding-left:20px;padding-right:20px}
+  .reference-welcome{gap:10px;padding:14px 12px}
+  .reference-robot-art{min-width:95px;height:130px}
+  .reference-welcome-copy h1{font-size:18px}
+  .reference-stat{padding:13px;min-height:116px}
+  .reference-provider strong{font-size:14px}
+  .reference-provider button{padding:12px 14px}
 }
