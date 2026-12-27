@@ -208,7 +208,7 @@ function BusinessProfilePanel() {
   }
 
   return (
-    <section className="panel profile-panel">
+    <section id="business-settings" className="panel profile-panel">
       <div className="panel-heading">
         <div><div className="panel-title">Business profile & AI permissions</div><div className="panel-subtitle">Tell SEN AI how your business works and choose its approval level.</div></div>
         <span className="status-pill">Owner controlled</span>
@@ -300,7 +300,7 @@ function AssistantPanel() {
   }
 
   return (
-    <section className="panel assistant-panel">
+    <section id="ai-assistant" className="panel assistant-panel">
       <div className="assistant-top">
         <div className="robot"><Bot size={25}/></div>
         <div><div className="assistant-title">Meet your SEN AI assistant</div><div className="online">● Secure business assistant {provider ? "· " + (provider === "gemini" ? "Gemini" : "OpenAI") : "· waiting for AI key"}</div></div>
@@ -448,14 +448,31 @@ export default function Home() {
   const [active, setActive] = useState("Overview");
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notice, setNotice] = useState("");
-  const choose = (label: string) => { setActive(label); setMobileOpen(false); if (label !== "Overview") setNotice(label + " workspace is being prepared. Connect your business data to activate it."); else setNotice(""); };
+  const choose = (label: string) => {
+    setActive(label);
+    setMobileOpen(false);
+    setNotice("");
+    const targetId = label === "Overview" ? "overview" : label === "AI Assistant" ? "ai-assistant" : label === "Settings" ? "business-settings" : "";
+    if (targetId) {
+      window.requestAnimationFrame(() => document.getElementById(targetId)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+      return;
+    }
+    const unavailable: Record<string, string> = {
+      "Messages": "Messages are not connected yet. Connect an inbox before SEN AI can read or reply to customers.",
+      "Customers": "Customer records are not connected yet. Your customer information will appear here after a secure integration is added.",
+      "Orders": "Order management is not connected yet. No orders are being read or changed.",
+      "Reports": "Reports will become available when real business activity is connected.",
+      "Help & support": "Help and support will be available here soon."
+    };
+    setNotice(unavailable[label] ?? label + " is not available yet.");
+  };
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" id="overview">
       <aside className="sidebar">
         <div className="brand">
           <div className="brand-mark"><Bot size={23} strokeWidth={2.2}/></div>
-          <div><div className="brand-name">SEN AI</div><div className="brand-sub">BUSINESS MANAGER</div></div>
+          <div><div className="brand-name">SEN AI <span aria-label="Senegal" role="img">🇸🇳</span></div><div className="brand-sub">BUSINESS MANAGER</div></div>
         </div>
         <div className="nav-label">WORKSPACE</div>
         <nav className="nav-list">
@@ -525,7 +542,7 @@ export default function Home() {
         </div>
       </main>
       <nav className="mobile-nav" aria-label="Mobile navigation">
-        {[{label:"Home",icon:LayoutDashboard,target:"Overview"},{label:"Assistant",icon:Bot,target:"AI Assistant"},{label:"Messages",icon:MessageCircle,target:"Messages"},{label:"Customers",icon:Users,target:"Customers"},{label:"Settings",icon:Settings,target:"Settings"}].map(({label,icon:Icon,target})=><button key={label} onClick={()=>choose(target)} className={active===target?"active":""}><Icon/><span>{label}</span></button>)}
+        {[{label:"Home",icon:LayoutDashboard,target:"Overview"},{label:"Assistant",icon:Bot,target:"AI Assistant"},{label:"Messages",icon:MessageCircle,target:"Messages"},{label:"Customers",icon:Users,target:"Customers"},{label:"Settings",icon:Settings,target:"Settings"}].map(({label,icon:Icon,target})=><button key={label} type="button" onClick={()=>choose(target)} className={active===target?"active":""} aria-current={active===target?"page":undefined}><Icon/><span>{label}</span></button>)}
       </nav>
     </div>
   );
