@@ -441,12 +441,10 @@ function BusinessKnowledgePanel() {
 function ReferenceMobileApp({
   section,
   setSection,
-  businessName,
   onNotice,
 }: {
   section: "Home" | "Inbox" | "Reports" | "Connect";
   setSection: (section: "Home" | "Inbox" | "Reports" | "Connect") => void;
-  businessName: string;
   onNotice: (message: string) => void;
 }) {
   const providers = [
@@ -606,7 +604,7 @@ export default function Home() {
             <button className="icon-button mobile-menu" aria-label="Open menu" onClick={() => setMobileOpen(!mobileOpen)}>{mobileOpen?<X size={18}/>:<Menu size={18}/>}</button>
           </div>
         </header>
-        <ReferenceMobileApp section={mobileSection} setSection={setMobileSection} businessName={mobileBusinessName} onNotice={setNotice} />
+        <ReferenceMobileApp section={mobileSection} setSection={setMobileSection} onNotice={setNotice} />
 
         {mobileOpen && <div className="panel" style={{marginBottom:18}}><div className="nav-list">{navItems.map(({label,icon:Icon})=><button key={label} onClick={()=>choose(label)} className="nav-item" style={{color:"#42516a"}}><Icon size={17}/>{label}</button>)}</div></div>}
 
