@@ -247,3 +247,8 @@ h1{font:800 clamp(24px,3vw,31px) Manrope,sans-serif;letter-spacing:-1px;margin:7
   .reference-robot-art{padding:0}
   .reference-robot-art img{object-fit:cover}
 }
+
+
+/* Keep the Home hero robot visible without relying on an external image file. */
+.reference-robot-illustration{display:block;width:100%;height:100%;max-width:100%;object-fit:contain}
+.reference-robot-art{isolation:isolate}
