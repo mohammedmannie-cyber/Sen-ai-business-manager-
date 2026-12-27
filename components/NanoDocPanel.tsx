@@ -9,7 +9,7 @@ const supported = ".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx,.ppt,.pptx";
 const messageOf = (e: unknown) => e instanceof Error ? e.message : "NanoDoc request failed. Please try again.";
 
 export default function NanoDocPanel({ businessId }: Props) {
-  const db = createClient();
+  const [db] = useState(() => createClient());
   const [jobs, setJobs] = useState<Job[]>([]);
   const [parseFile, setParseFile] = useState<File | null>(null);
   const [leftFile, setLeftFile] = useState<File | null>(null);
