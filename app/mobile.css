@@ -4,3 +4,35 @@
 .sen-ai-working{display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;background:#eaf0ff;border:1px solid #cbd8ff;overflow:hidden}.sen-ai-working>img{width:76px;height:76px;object-fit:contain;flex-shrink:0;animation:sen-robot-float 1.8s ease-in-out infinite}.sen-ai-working-copy{display:grid;gap:5px;min-width:0}.sen-ai-working-copy strong{font-size:13px;color:#16265b}.sen-ai-working-copy span{font-size:12px;line-height:1.4;color:#536177}.sen-ai-dots{display:flex;gap:4px!important;align-items:center}.sen-ai-dots i{width:5px;height:5px;border-radius:50%;background:#1557ff;animation:sen-dot-pulse 1s ease-in-out infinite}.sen-ai-dots i:nth-child(2){animation-delay:.15s}.sen-ai-dots i:nth-child(3){animation-delay:.3s}@keyframes sen-robot-float{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-4px) scale(1.04)}}@keyframes sen-dot-pulse{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
 
 .sen-knowledge-images{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}.sen-knowledge-images img{width:100%;height:150px;object-fit:cover;border-radius:12px;background:#e8ebf4}.sen-business-cover{width:100%;max-height:190px;object-fit:cover;border-radius:14px;margin:8px 0}.sen-business-profile{display:grid;gap:8px}.sen-business-profile>img{display:block}
+
+/* NanoDoc document tools */
+.nanodoc-panel{background:#fff;border-radius:18px;padding:14px;display:grid;gap:12px;min-width:0}
+.nanodoc-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.nanodoc-heading h3{font-size:18px;margin:3px 0 4px;color:#142044}
+.nanodoc-heading p,.nanodoc-upload-card p{font-size:12px;line-height:1.45;color:#66718a;margin:0}
+.nanodoc-eyebrow{font-size:9px;letter-spacing:1.2px;font-weight:800;color:#5372d8}
+.nanodoc-mark{width:42px;height:42px;border-radius:13px;background:#e9efff;color:#3158c9;display:grid;place-items:center;font-weight:800}
+.nanodoc-upload-card{display:grid;gap:9px;padding:12px;border:1px solid #e7eaf4;border-radius:13px;background:#fafbff}
+.nanodoc-upload-card>strong,.nanodoc-jobs-heading strong{font-size:13px;color:#1d2b4b}
+.nanodoc-upload-card label{display:grid;gap:6px;font-size:11px;color:#536177;font-weight:700}
+.nanodoc-upload-card input[type=file]{width:100%;min-width:0;font-size:11px;color:#59647b;background:#fff;border:1px solid #e0e5ef;border-radius:9px;padding:9px}
+.nanodoc-upload-card button,.nanodoc-jobs-heading button,.nanodoc-job-actions button{justify-self:start;border:0;border-radius:9px;background:#1557ff;color:#fff;padding:10px 12px;font-size:11px;font-weight:700}
+.nanodoc-upload-card button:disabled,.nanodoc-job-actions button:disabled{opacity:.5}
+.nanodoc-jobs-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.nanodoc-jobs-heading button{background:#edf1ff;color:#3158c9}
+.nanodoc-empty,.nanodoc-footnote{font-size:11px;line-height:1.5;color:#7b879d}
+.nanodoc-jobs{display:grid;gap:9px}
+.nanodoc-job{padding:11px;border:1px solid #e9edf5;border-radius:12px;display:grid;gap:9px;min-width:0}
+.nanodoc-job-info{display:grid;gap:4px;min-width:0}
+.nanodoc-job-info strong{font-size:12px;color:#263452;overflow-wrap:anywhere}
+.nanodoc-job-info span,.nanodoc-job-info small{font-size:10px;color:#78849a;overflow-wrap:anywhere}
+.nanodoc-job-actions{display:flex;gap:6px;flex-wrap:wrap}
+.nanodoc-job-actions button{padding:8px 9px;font-size:10px}
+.nanodoc-job-actions .nanodoc-delete{background:#fff0f1;color:#a43a4a}
+.nanodoc-error,.nanodoc-notice{font-size:11px;line-height:1.5;padding:10px;border-radius:10px;overflow-wrap:anywhere}
+.nanodoc-error{background:#fff0f1;color:#a43a4a}
+.nanodoc-notice{background:#eaf7f0;color:#176b4b}
+.nanodoc-result{padding:11px;border-radius:11px;background:#f4f6fc;min-width:0}
+.nanodoc-result strong{font-size:11px;color:#33415e}
+.nanodoc-result pre{font-size:10px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;max-height:280px;overflow:auto;color:#33415e}
+.nanodoc-footnote{border-top:1px solid #eef0f6;padding-top:9px}
