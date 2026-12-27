@@ -97,10 +97,10 @@ export default function Home() {
       const {data:current,error:readError}=await db.from("businesses").select("website").eq("id",activeBusiness.id).eq("owner_id",(await db.auth.getUser()).data.user?.id).single();
       if(readError)throw readError;
       const changed=(current.website??"")!==(normalized??"");
-      const {error:updateError}=await db.from("businesses").update(changed?{website:normalized,knowledge:null}:{website:normalized}).eq("id",activeBusiness.id);
+      // Preserve previously saved knowledge until a new analysis completes successfully.
+      const {error:updateError}=await db.from("businesses").update({website:normalized}).eq("id",activeBusiness.id);
       if(updateError)throw updateError;
-      setActiveBusiness({...activeBusiness,website:normalized,knowledge:changed?null:activeBusiness.knowledge});
-      if(changed)setKnowledge(null);
+      setActiveBusiness({...activeBusiness,website:normalized,knowledge:activeBusiness.knowledge});
       if(!normalized){setAnalysisMessage("Website removed. Save a website address to analyse it.");return;}
       setAnalysisMessage("Reading and analysing your website. This can take a minute…");
       const result=await db.functions.invoke("analyze-website",{body:{id:activeBusiness.id}});
