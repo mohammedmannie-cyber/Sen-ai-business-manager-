@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 import {
   Activity, ArrowUpRight, Bell, Bot, CalendarDays, CheckCircle2, ChevronRight,
@@ -444,6 +444,95 @@ const stats = [
   { label: "Tasks completed", value: "—", note: "Your activity will appear here", icon: CheckCircle2, tint: "#f3edff", color: "#8962d8" },
 ];
 
+function AccountProfile() {
+  const [avatarUrl, setAvatarUrl] = useState("");
+  const [displayName, setDisplayName] = useState("Business owner");
+  const [email, setEmail] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let alive = true;
+    async function loadAccount() {
+      try {
+        const supabase = createClient();
+        const { data: { user }, error: authError } = await supabase.auth.getUser();
+        if (authError) throw authError;
+        if (!alive || !user) return;
+        setEmail(user.email ?? "");
+        setDisplayName(
+          user.user_metadata?.full_name ||
+          user.user_metadata?.name ||
+          user.email?.split("@")[0] ||
+          "Business owner"
+        );
+        setAvatarUrl(user.user_metadata?.avatar_url ?? "");
+      } catch (err) {
+        if (alive) setError(err instanceof Error ? err.message : "Could not load your account.");
+      }
+    }
+    void loadAccount();
+    return () => { alive = false; };
+  }, []);
+
+  async function uploadAvatar(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setError("Choose an image file.");
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setError("Profile pictures must be 2 MB or smaller.");
+      return;
+    }
+    setUploading(true);
+    setError("");
+    try {
+      const supabase = createClient();
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!user) throw new Error("Sign in again to update your profile picture.");
+      const extension = file.name.split(".").pop()?.toLowerCase() || "jpg";
+      const path = user.id + "/" + crypto.randomUUID() + "." + extension;
+      const { error: uploadError } = await supabase.storage
+        .from("profile-avatars")
+        .upload(path, file, { cacheControl: "3600", upsert: false, contentType: file.type });
+      if (uploadError) throw uploadError;
+      const { data } = supabase.storage.from("profile-avatars").getPublicUrl(path);
+      const { error: updateError } = await supabase.auth.updateUser({
+        data: { avatar_url: data.publicUrl }
+      });
+      if (updateError) throw updateError;
+      setAvatarUrl(data.publicUrl);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not upload your profile picture.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  return (
+    <div className="profile-account">
+      <button type="button" className="avatar-upload" onClick={() => inputRef.current?.click()} disabled={uploading} aria-label="Upload profile picture">
+        {avatarUrl ? <img src={avatarUrl} alt="Your profile" /> : <span>{displayName.slice(0, 1).toUpperCase()}</span>}
+        <span className="avatar-edit">＋</span>
+      </button>
+      <div className="profile-account-copy">
+        <div className="profile-name">{displayName}</div>
+        <div className="profile-role">{uploading ? "Uploading picture..." : email || "Workspace administrator"}</div>
+        <button type="button" className="profile-upload-link" onClick={() => inputRef.current?.click()} disabled={uploading}>
+          {uploading ? "Please wait" : avatarUrl ? "Change photo" : "Add profile photo"}
+        </button>
+        {error && <div className="profile-upload-error" role="alert">{error}</div>}
+      </div>
+      <input ref={inputRef} className="profile-file-input" type="file" accept="image/png,image/jpeg,image/webp" onChange={uploadAvatar} />
+    </div>
+  );
+}
+
 export default function Home() {
   const [active, setActive] = useState("Overview");
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -468,7 +557,7 @@ export default function Home() {
         </nav>
         <div className="sidebar-bottom">
           <div className="plan-card"><strong>Your workspace is ready</strong><p>Connect your business information to let SEN AI understand how your business works.</p><button className="plan-link" onClick={() => choose("Settings")}>Set up business <ArrowUpRight size={12}/></button></div>
-          <div className="profile"><div className="avatar">S</div><div><div className="profile-name">Business owner</div><div className="profile-role">Workspace administrator</div></div></div>
+          <AccountProfile />
         </div>
       </aside>
 

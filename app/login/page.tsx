@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [mode, setMode] = useState<"login" | "signup">("signup");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -55,8 +55,8 @@ export default function LoginPage() {
           <div><div className="auth-brand-name">SEN AI</div><div className="auth-brand-sub">BUSINESS MANAGER</div></div>
         </div>
         <div className="auth-eyebrow">YOUR BUSINESS WORKSPACE</div>
-        <h1>{mode === "login" ? "Welcome back" : "Create your workspace login"}</h1>
-        <p className="auth-description">{mode === "login" ? "Sign in securely to continue managing your business." : "Create an owner account to get started with SEN AI."}</p>
+        <h1>{mode === "login" ? "Welcome back" : "Start fresh with SEN AI"}</h1>
+        <p className="auth-description">{mode === "login" ? "Sign in securely to continue managing your business." : "Create your own account and set up your business workspace from the beginning."}</p>
         <div className="auth-tabs">
           <button type="button" className={mode === "login" ? "selected" : ""} onClick={() => {setMode("login");setError("");setMessage("");}}>Sign in</button>
           <button type="button" className={mode === "signup" ? "selected" : ""} onClick={() => {setMode("signup");setError("");setMessage("");}}>Create account</button>

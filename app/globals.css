@@ -167,3 +167,19 @@ h1{font:800 clamp(24px,3vw,31px) Manrope,sans-serif;letter-spacing:-1px;margin:7
 .knowledge-item-top span{font-size:9px;color:#6479ca;background:#f0f3ff;border-radius:20px;padding:4px 7px;text-transform:capitalize;white-space:nowrap}
 .knowledge-item p{font-size:10px;line-height:1.55;color:#7e8a9d;margin:7px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:560px){.knowledge-form-footer{align-items:stretch;flex-direction:column}.knowledge-form-footer .primary-button{width:100%}}
+
+
+/* Account profile photo and SEN AI brand details */
+.profile-account{display:flex;align-items:center;gap:10px;padding:15px 4px 0;border-top:1px solid #34435c;min-width:0}
+.avatar-upload{position:relative;flex:0 0 38px;width:38px;height:38px;border:0;border-radius:50%;padding:0;background:#dce7ff;color:#3558c7;display:grid;place-items:center;overflow:visible;cursor:pointer;font-weight:700}
+.avatar-upload>img{width:38px;height:38px;border-radius:50%;object-fit:cover}
+.avatar-edit{position:absolute;right:-3px;bottom:-3px;width:17px;height:17px;border:2px solid #18263d;border-radius:50%;background:#f2c94c;color:#25334c;display:grid;place-items:center;font-size:13px;line-height:1}
+.profile-account-copy{min-width:0;flex:1}
+.profile-account-copy .profile-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.profile-account-copy .profile-role{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:175px}
+.profile-upload-link{border:0;background:transparent;color:#a9c0ff;font:600 10px 'DM Sans',sans-serif;padding:5px 0 0;cursor:pointer}
+.profile-upload-link:disabled,.avatar-upload:disabled{opacity:.6;cursor:wait}
+.profile-file-input{display:none}
+.profile-upload-error{font-size:10px;color:#ffb6b6;margin-top:5px;max-width:200px;overflow-wrap:anywhere}
+.brand-mark,.auth-robot{position:relative;overflow:hidden}
+.brand-mark:after,.auth-robot:after{content:"";position:absolute;right:5px;bottom:5px;width:5px;height:17px;border-radius:4px;background:linear-gradient(to bottom,#168b48 0 33%,#f5d547 33% 66%,#d83b3b 66% 100%);box-shadow:0 0 0 1px #ffffff55}
