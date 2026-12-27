@@ -37,7 +37,7 @@ export default function Home() {
     const {data,error:queryError}=await db.from("businesses").select("id,name,business_type,website,knowledge,created_at").order("created_at",{ascending:true});
     if(queryError){setError(queryError.message);setSessionReady(true);return;}
     const rows=(data??[]) as Business[];
-    setBusinesses(rows);setActiveBusiness(rows[0]??null);setSessionReady(true);
+    setBusinesses(rows);setActiveBusiness(rows[0]??null);setWebsite(rows[0]?.website??"");setKnowledge(rows[0]?.knowledge??null);setSessionReady(true);
   }
 
   useEffect(()=> {
