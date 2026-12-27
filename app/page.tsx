@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { createClient } from "@/lib/supabase/client";
 import NanoDocPanel from "@/components/NanoDocPanel";
 import "./mobile.css";
@@ -10,7 +10,7 @@ const ROBOT = "https://media.easy-peasy.ai/8d7177bc-dc15-4f04-ac4d-cb7e09b72cd9/
 function cleanSourceUrl(value: unknown): string { let raw=String(value??"").trim().replace(/\\([&()])/g,"$1").replace(/&amp;/g,"&"); const marker=raw.indexOf("]("); if(marker>=0&&raw.endsWith(")")) raw=raw.slice(marker+2,-1); raw=raw.replace(/\\([&()])/g,"$1"); try { const url=new URL(raw); return url.protocol==="https:"||url.protocol==="http:"?url.toString():""; } catch { return ""; } }
 function parseBranch(value: unknown): Record<string, unknown> | null { if (value && typeof value === "object" && !Array.isArray(value)) return value as Record<string, unknown>; if (typeof value === "string") { try { const parsed=JSON.parse(value); return parsed && typeof parsed === "object" ? parsed as Record<string, unknown> : null; } catch { return null; } } return null; }
 
-function renderKnowledgeValue(value: unknown): React.ReactNode {
+function renderKnowledgeValue(value: unknown): ReactNode {
   if (value === null || value === undefined || value === "") return null;
   if (typeof value === "string") {
     const url = cleanSourceUrl(value);
