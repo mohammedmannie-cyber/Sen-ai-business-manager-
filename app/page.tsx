@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 import "./mobile.css";
 
-type Business = { id: string; name: string; business_type: string; created_at: string };
+type Business = { id: string; name: string; business_type: string; website: string | null; knowledge: Record<string, unknown> | null; created_at: string };
 const pages = ["home","inbox","reports","connect","orders","bookings","customers","settings","help","plans","menu"] as const;
 type Page = typeof pages[number];
 const labels: Record<Page,string> = {home:"Home",inbox:"AI Inbox",reports:"Reports",connect:"Connect",orders:"Orders",bookings:"Reservations",customers:"Customers",settings:"Settings",help:"Help & Support",plans:"Upgrade plan",menu:"Menu"};
@@ -20,7 +20,7 @@ export default function Home() {
   const [email,setEmail] = useState("");
   const [password,setPassword] = useState("");
   const [businessName,setBusinessName] = useState("");
-  const [businessType,setBusinessType] = useState("");
+  const [businessType,setBusinessType] = useState("");\n  const [website,setWebsite] = useState("");\n  const [analysisBusy,setAnalysisBusy] = useState(false);\n  const [analysisMessage,setAnalysisMessage] = useState("");\n  const [knowledge,setKnowledge] = useState<Record<string, unknown> | null>(null);
   const [loading,setLoading] = useState(false);
   const [message,setMessage] = useState("");
   const [error,setError] = useState("");
@@ -30,7 +30,7 @@ export default function Home() {
     if(authError) {setError(authError.message);return;}
     if(!user) {setSessionReady(true);return;}
     setUserEmail(user.email??"");
-    const {data,error:queryError}=await db.from("businesses").select("id,name,business_type,created_at").order("created_at",{ascending:true});
+    const {data,error:queryError}=await db.from("businesses").select("id,name,business_type,website,knowledge,created_at").order("created_at",{ascending:true});
     if(queryError){setError(queryError.message);setSessionReady(true);return;}
     const rows=(data??[]) as Business[];
     setBusinesses(rows);setActiveBusiness(rows[0]??null);setSessionReady(true);
@@ -69,14 +69,14 @@ export default function Home() {
     try {
       const {data:{user},error:userError}=await db.auth.getUser();
       if(userError)throw userError;if(!user)throw new Error("Please log in again.");
-      const {data,error:insertError}=await db.from("businesses").insert({name:businessName.trim(),business_type:businessType.trim(),owner_id:user.id}).select("id,name,business_type,created_at").single();
+      const normalizedWebsite=website.trim()?( /^https?:\\/\\//i.test(website.trim()) ? website.trim() : "https://"+website.trim() ):null;\n      const {data,error:insertError}=await db.from("businesses").insert({name:businessName.trim(),business_type:businessType.trim(),website:normalizedWebsite,owner_id:user.id}).select("id,name,business_type,website,knowledge,created_at").single();
       if(insertError)throw insertError;
-      const row=data as Business;setBusinesses(current=>[...current,row]);setActiveBusiness(row);setBusinessName("");setBusinessType("");setMessage("Business saved successfully.");
+      const row=data as Business;setBusinesses(current=>[...current,row]);setActiveBusiness(row);setWebsite(row.website??"");setKnowledge(row.knowledge??null);setBusinessName("");setBusinessType("");setMessage("Business saved successfully.");if(row.website)go("settings");
     } catch(err){setError(err instanceof Error?err.message:"Could not save your business.");}
     finally{setLoading(false);}
   }
 
-  async function logout(){await db.auth.signOut();setPage("home");setMessage("You are logged out.");}
+  async function saveAndAnalyzeWebsite(){\n    if(!activeBusiness){setError("Create your business workspace first.");return;}\n    const normalized=website.trim()?( /^https?:\\/\\//i.test(website.trim()) ? website.trim() : "https://"+website.trim() ):null;\n    setAnalysisBusy(true);setAnalysisMessage("Saving website…");setError("");setMessage("");\n    try{\n      const {data:current,error:readError}=await db.from("businesses").select("website").eq("id",activeBusiness.id).eq("owner_id",(await db.auth.getUser()).data.user?.id).single();\n      if(readError)throw readError;\n      const changed=(current.website??"")!==(normalized??"");\n      const {error:updateError}=await db.from("businesses").update(changed?{website:normalized,knowledge:null}:{website:normalized}).eq("id",activeBusiness.id);\n      if(updateError)throw updateError;\n      setActiveBusiness({...activeBusiness,website:normalized,knowledge:changed?null:activeBusiness.knowledge});\n      if(changed)setKnowledge(null);\n      if(!normalized){setAnalysisMessage("Website removed. Save a website address to analyse it.");return;}\n      setAnalysisMessage("Reading and analysing your website. This can take a minute…");\n      const result=await db.functions.invoke("analyze-website",{body:{id:activeBusiness.id}});\n      if(result.error){let body:any=null;try{body=await result.error.context?.json?.()}catch{};throw new Error(body?.error||result.error.message||"Website analysis failed.");}\n      const facts=(result.data?.knowledge??null) as Record<string,unknown>|null;setKnowledge(facts);setActiveBusiness({...activeBusiness,website:normalized,knowledge:facts});setAnalysisMessage(`Analysis complete. Review the details below. Website status: ${result.data?.review?.status??"not available"}.`);\n    }catch(err){setAnalysisMessage("Analysis not completed.");setError(err instanceof Error?err.message:"Could not analyse the website.");}\n    finally{setAnalysisBusy(false);}\n  }\n\n  async function logout(){await db.auth.signOut();setPage("home");setMessage("You are logged out.");}
   const go=(next:Page)=>{setPage(next);window.scrollTo({top:0,behavior:"smooth"});};
 
   if(!sessionReady)return <div className="sen-mobile-loading">SEN AI 🇸🇳<p>Loading your secure workspace…</p></div>;
@@ -87,14 +87,14 @@ export default function Home() {
     <main className="sen-main">
       {page==="home"&&<section className="sen-page">
         <div className="sen-card sen-hero"><div className="sen-hero-robot">🤖</div><div><h1>Welcome back!</h1><p>Your AI Business Manager is here to help your business grow.</p></div></div>
-        {!activeBusiness?<div className="sen-card"><h2>Set up your business</h2><p>Add your business details to start using SEN AI.</p><form className="sen-setup" onSubmit={saveBusiness}><input placeholder="Business name" value={businessName} onChange={e=>setBusinessName(e.target.value)} required/><input placeholder="Business type (shop, restaurant…)" value={businessType} onChange={e=>setBusinessType(e.target.value)} required/><button className="sen-primary" disabled={loading}>{loading?"Saving…":"Save business"}</button></form></div>:<><div className="sen-card sen-row"><div><h2>No data yet</h2><small>Customer growth</small></div><button onClick={()=>go("reports")}>View analytics</button></div>
+        {!activeBusiness?<div className="sen-card"><h2>Set up your business</h2><p>Add your business details to start using SEN AI.</p><form className="sen-setup" onSubmit={saveBusiness}><input placeholder="Business name" value={businessName} onChange={e=>setBusinessName(e.target.value)} required/><input placeholder="Business type (shop, restaurant…)" value={businessType} onChange={e=>setBusinessType(e.target.value)} required/><input type="url" placeholder="Website URL (optional)" value={website} onChange={e=>setWebsite(e.target.value)}/><button className="sen-primary" disabled={loading}>{loading?"Saving…":"Save business"}</button></form></div>:<><div className="sen-card sen-row"><div><h2>No data yet</h2><small>Customer growth</small></div><button onClick={()=>go("reports")}>View analytics</button></div>
         <div className="sen-grid"><div className="sen-stat blue">💬 New messages<strong>0</strong></div><div className="sen-stat green">🛒 New orders<strong>0</strong></div><div className="sen-stat orange">📅 Reservations<strong>0</strong></div><div className="sen-stat purple">👥 Customers<strong>0</strong></div></div>
         <div className="sen-card"><h2>AI Inbox</h2><p>No data yet</p><button onClick={()=>go("inbox")}>View all</button></div>
         <div className="sen-card"><h2>Business overview</h2><p>Last 30 days: No data yet</p><small>🔵 Visitors 🟢 Orders 🟣 Revenue</small></div>
         <div className="sen-card"><h2>Business tools</h2><div className="sen-grid sen-tools"><button onClick={()=>go("inbox")}>💬<br/>Auto reply</button><button onClick={()=>go("bookings")}>📅<br/>Manage bookings</button><button onClick={()=>go("orders")}>📦<br/>Track orders</button><button onClick={()=>go("connect")}>✉️<br/>Email assistant</button><button onClick={()=>go("reports")}>📊<br/>Sales reports</button></div></div>
         <div className="sen-card sen-connect-banner"><h2>No accounts connected yet</h2><p>WhatsApp and email are not connected.</p><button onClick={()=>go("connect")}>Manage connections</button></div></>}
       </section>}
-      {page!=="home"&&<section className="sen-page"><div className="sen-card"><h2>{labels[page]}</h2>{page==="connect"?<><p>Choose a provider to get started.</p>{["LinkedIn","WhatsApp","Telegram","Instagram","Facebook","Google Messages","Google","Outlook","IMAP"].map((n,i)=><div className="sen-row sen-provider" key={n}><div><b>{["in","W","T","I","F","GM","G","O","@"][i]}</b><span>{n}</span></div><button disabled>Coming soon</button></div>)}</>:page==="menu"?<div className="sen-grid sen-menu">{(["orders","bookings","customers","reports","connect","settings","help","plans"] as Page[]).map(p=><button key={p} onClick={()=>go(p)}>{labels[p]}</button>)}</div>:<p>{page==="settings"||page==="help"||page==="plans"?"Coming soon":"No data yet"}</p>}</div></section>}
+      {page!=="home"&&<section className="sen-page"><div className="sen-card"><h2>{labels[page]}</h2>{page==="connect"?<><p>Choose a provider to get started.</p>{["LinkedIn","WhatsApp","Telegram","Instagram","Facebook","Google Messages","Google","Outlook","IMAP"].map((n,i)=><div className="sen-row sen-provider" key={n}><div><b>{["in","W","T","I","F","GM","G","O","@"][i]}</b><span>{n}</span></div><button disabled>Coming soon</button></div>)}</>:page==="menu"?<div className="sen-grid sen-menu">{(["orders","bookings","customers","reports","connect","settings","help","plans"] as Page[]).map(p=><button key={p} onClick={()=>go(p)}>{labels[p]}</button>)}</div>:<>{page==="settings"?<div className="sen-website-settings"><p>Save your official business website. SEN AI will read the available pages and check whether the information matches your business profile.</p><input type="url" placeholder="Website URL (optional)" value={website} onChange={e=>setWebsite(e.target.value)}/><button className="sen-primary" onClick={saveAndAnalyzeWebsite} disabled={analysisBusy}>{analysisBusy?"Analysing…":"Save and analyse"}</button>{analysisMessage&&<p role="status" className="sen-analysis-status">{analysisMessage}</p>}{knowledge&&<div className="sen-knowledge"><h3>Website analysis details</h3>{Object.entries(knowledge).filter(([key,value])=>!["source_urls","reviewed_at"].includes(key)&&value!==null&&value!==""&&(!Array.isArray(value)||value.length>0)).map(([key,value])=><div key={key}><b>{key.replace(/_/g," ").toUpperCase()}</b><p>{typeof value==="string"?value:JSON.stringify(value)}</p></div>)}</div>}</div>:page==="help"||page==="plans"?<p>Coming soon</p>:<p>No data yet</p>}</>}</div></section>}
       {error&&<p className="sen-error" role="alert">{error}</p>}{message&&<p className="sen-message" role="status">{message}</p>}
     </main>
     <nav className="sen-nav">{(["home","inbox","reports","connect","menu"] as Page[]).map((p,i)=><button className={page===p?"on":""} key={p} onClick={()=>go(p)}>{["🏠","💬","📊","🔗","☰"][i]}<br/>{labels[p]}</button>)}</nav>
