@@ -116,7 +116,12 @@ export default function Home() {
     setConnectBusy(provider);setConnectNotice("");setError("");
     try {
       const {data,error:invokeError}=await db.functions.invoke("unipile-connect-link",{body:{provider}});
-      if(invokeError) throw invokeError;
+      if(invokeError) {
+        let details: any = null;
+        try { details = await invokeError.context?.json?.(); } catch {}
+        throw new Error(details?.error || details?.message || invokeError.message || "The account provider rejected the connection request.");
+      }
+      if(data?.error) throw new Error(String(data.error));
       const url=typeof data?.url==="string"?data.url:"";
       if(!url||!url.startsWith("https://")) throw new Error(data?.error||"Could not create the provider connection link.");
       window.location.assign(url);
