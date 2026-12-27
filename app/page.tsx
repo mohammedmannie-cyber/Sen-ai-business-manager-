@@ -474,6 +474,7 @@ export default function Home() {
 
       <main className="main-area">
         <header className="topbar">
+          <div className="mobile-brand"><span className="mobile-brand-mark"><Bot size={19}/></span><span><strong>SEN AI</strong><small>BUSINESS MANAGER</small></span><b className="senegal-flag" aria-label="Senegal flag">🇸🇳</b></div>
           <div className="crumb"><span>Workspace</span><span style={{padding:"0 8px"}}>/</span><b>{active}</b></div>
           <div className="top-actions">
             <div className="date-chip"><CalendarDays size={13} style={{display:"inline",marginRight:7,verticalAlign:"-2px"}}/>Your business workspace</div>
@@ -491,6 +492,11 @@ export default function Home() {
         </section>
 
         {notice && <div role="status" className="panel" style={{padding:"12px 15px",fontSize:12,color:"#53658a",background:"#f0f4ff",borderColor:"#dce5ff",marginBottom:17}}>{notice}<button onClick={()=>setNotice("")} style={{float:"right",border:0,background:"transparent",color:"#53658a"}} aria-label="Dismiss"><X size={14}/></button></div>}
+
+        <section className="mobile-welcome">
+          <div className="mobile-welcome-copy"><span className="mobile-welcome-kicker">YOUR BUSINESS ASSISTANT</span><h2>Your business. One smart place.</h2><p>Let SEN AI help you organize your work, understand your business, and prepare customer replies.</p><button type="button" onClick={() => choose("AI Assistant")}>Talk to SEN AI <ArrowUpRight size={15}/></button></div>
+          <div className="mobile-robot" aria-hidden="true"><Bot size={52} strokeWidth={1.6}/><span>AI</span></div>
+        </section>
 
         <WorkspacePanel />
 
