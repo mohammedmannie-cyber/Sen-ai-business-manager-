@@ -236,3 +236,14 @@ h1{font:800 clamp(24px,3vw,31px) Manrope,sans-serif;letter-spacing:-1px;margin:7
   .reference-provider strong{font-size:14px}
   .reference-provider button{padding:12px 14px}
 }
+
+
+/* Supplied reference artwork and account avatar */
+.reference-robot-art img{display:block;width:100%;height:100%;object-fit:cover;object-position:center;border-radius:inherit}
+.reference-profile-photo{display:none}
+@media(max-width:780px){
+  .reference-profile-photo{display:block;width:42px;height:42px;flex:0 0 42px;border-radius:50%;object-fit:cover;border:2px solid #ffffffd9;margin-left:4px}
+  .top-actions{display:flex;align-items:center}
+  .reference-robot-art{padding:0}
+  .reference-robot-art img{object-fit:cover}
+}
