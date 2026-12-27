@@ -20,7 +20,11 @@ export default function Home() {
   const [email,setEmail] = useState("");
   const [password,setPassword] = useState("");
   const [businessName,setBusinessName] = useState("");
-  const [businessType,setBusinessType] = useState("");\n  const [website,setWebsite] = useState("");\n  const [analysisBusy,setAnalysisBusy] = useState(false);\n  const [analysisMessage,setAnalysisMessage] = useState("");\n  const [knowledge,setKnowledge] = useState<Record<string, unknown> | null>(null);
+  const [businessType,setBusinessType] = useState("");
+  const [website,setWebsite] = useState("");
+  const [analysisBusy,setAnalysisBusy] = useState(false);
+  const [analysisMessage,setAnalysisMessage] = useState("");
+  const [knowledge,setKnowledge] = useState<Record<string, unknown> | null>(null);
   const [loading,setLoading] = useState(false);
   const [message,setMessage] = useState("");
   const [error,setError] = useState("");
@@ -69,14 +73,36 @@ export default function Home() {
     try {
       const {data:{user},error:userError}=await db.auth.getUser();
       if(userError)throw userError;if(!user)throw new Error("Please log in again.");
-      const normalizedWebsite=website.trim()?( /^https?:\\/\\//i.test(website.trim()) ? website.trim() : "https://"+website.trim() ):null;\n      const {data,error:insertError}=await db.from("businesses").insert({name:businessName.trim(),business_type:businessType.trim(),website:normalizedWebsite,owner_id:user.id}).select("id,name,business_type,website,knowledge,created_at").single();
+      const normalizedWebsite=website.trim()?( /^https?:\/\//i.test(website.trim()) ? website.trim() : "https://"+website.trim() ):null;
+      const {data,error:insertError}=await db.from("businesses").insert({name:businessName.trim(),business_type:businessType.trim(),website:normalizedWebsite,owner_id:user.id}).select("id,name,business_type,website,knowledge,created_at").single();
       if(insertError)throw insertError;
       const row=data as Business;setBusinesses(current=>[...current,row]);setActiveBusiness(row);setWebsite(row.website??"");setKnowledge(row.knowledge??null);setBusinessName("");setBusinessType("");setMessage("Business saved successfully.");if(row.website)go("settings");
     } catch(err){setError(err instanceof Error?err.message:"Could not save your business.");}
     finally{setLoading(false);}
   }
 
-  async function saveAndAnalyzeWebsite(){\n    if(!activeBusiness){setError("Create your business workspace first.");return;}\n    const normalized=website.trim()?( /^https?:\\/\\//i.test(website.trim()) ? website.trim() : "https://"+website.trim() ):null;\n    setAnalysisBusy(true);setAnalysisMessage("Saving website…");setError("");setMessage("");\n    try{\n      const {data:current,error:readError}=await db.from("businesses").select("website").eq("id",activeBusiness.id).eq("owner_id",(await db.auth.getUser()).data.user?.id).single();\n      if(readError)throw readError;\n      const changed=(current.website??"")!==(normalized??"");\n      const {error:updateError}=await db.from("businesses").update(changed?{website:normalized,knowledge:null}:{website:normalized}).eq("id",activeBusiness.id);\n      if(updateError)throw updateError;\n      setActiveBusiness({...activeBusiness,website:normalized,knowledge:changed?null:activeBusiness.knowledge});\n      if(changed)setKnowledge(null);\n      if(!normalized){setAnalysisMessage("Website removed. Save a website address to analyse it.");return;}\n      setAnalysisMessage("Reading and analysing your website. This can take a minute…");\n      const result=await db.functions.invoke("analyze-website",{body:{id:activeBusiness.id}});\n      if(result.error){let body:any=null;try{body=await result.error.context?.json?.()}catch{};throw new Error(body?.error||result.error.message||"Website analysis failed.");}\n      const facts=(result.data?.knowledge??null) as Record<string,unknown>|null;setKnowledge(facts);setActiveBusiness({...activeBusiness,website:normalized,knowledge:facts});setAnalysisMessage(`Analysis complete. Review the details below. Website status: ${result.data?.review?.status??"not available"}.`);\n    }catch(err){setAnalysisMessage("Analysis not completed.");setError(err instanceof Error?err.message:"Could not analyse the website.");}\n    finally{setAnalysisBusy(false);}\n  }\n\n  async function logout(){await db.auth.signOut();setPage("home");setMessage("You are logged out.");}
+  async function saveAndAnalyzeWebsite(){
+    if(!activeBusiness){setError("Create your business workspace first.");return;}
+    const normalized=website.trim()?( /^https?:\/\//i.test(website.trim()) ? website.trim() : "https://"+website.trim() ):null;
+    setAnalysisBusy(true);setAnalysisMessage("Saving website…");setError("");setMessage("");
+    try{
+      const {data:current,error:readError}=await db.from("businesses").select("website").eq("id",activeBusiness.id).eq("owner_id",(await db.auth.getUser()).data.user?.id).single();
+      if(readError)throw readError;
+      const changed=(current.website??"")!==(normalized??"");
+      const {error:updateError}=await db.from("businesses").update(changed?{website:normalized,knowledge:null}:{website:normalized}).eq("id",activeBusiness.id);
+      if(updateError)throw updateError;
+      setActiveBusiness({...activeBusiness,website:normalized,knowledge:changed?null:activeBusiness.knowledge});
+      if(changed)setKnowledge(null);
+      if(!normalized){setAnalysisMessage("Website removed. Save a website address to analyse it.");return;}
+      setAnalysisMessage("Reading and analysing your website. This can take a minute…");
+      const result=await db.functions.invoke("analyze-website",{body:{id:activeBusiness.id}});
+      if(result.error){let body:any=null;try{body=await result.error.context?.json?.()}catch{};throw new Error(body?.error||result.error.message||"Website analysis failed.");}
+      const facts=(result.data?.knowledge??null) as Record<string,unknown>|null;setKnowledge(facts);setActiveBusiness({...activeBusiness,website:normalized,knowledge:facts});setAnalysisMessage(`Analysis complete. Review the details below. Website status: ${result.data?.review?.status??"not available"}.`);
+    }catch(err){setAnalysisMessage("Analysis not completed.");setError(err instanceof Error?err.message:"Could not analyse the website.");}
+    finally{setAnalysisBusy(false);}
+  }
+
+  async function logout(){await db.auth.signOut();setPage("home");setMessage("You are logged out.");}
   const go=(next:Page)=>{setPage(next);window.scrollTo({top:0,behavior:"smooth"});};
 
   if(!sessionReady)return <div className="sen-mobile-loading">SEN AI 🇸🇳<p>Loading your secure workspace…</p></div>;
