@@ -167,3 +167,26 @@ h1{font:800 clamp(24px,3vw,31px) Manrope,sans-serif;letter-spacing:-1px;margin:7
 .knowledge-item-top span{font-size:9px;color:#6479ca;background:#f0f3ff;border-radius:20px;padding:4px 7px;text-transform:capitalize;white-space:nowrap}
 .knowledge-item p{font-size:10px;line-height:1.55;color:#7e8a9d;margin:7px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:560px){.knowledge-form-footer{align-items:stretch;flex-direction:column}.knowledge-form-footer .primary-button{width:100%}}
+
+
+/* Mobile usability refinements: scoped to small screens; desktop layout remains unchanged. */
+@media(max-width:780px){
+  html{scroll-padding-top:18px}
+  .main-area{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+  .panel,.stat-card{min-width:0}
+  .panel-heading{align-items:flex-start}
+  .panel-subtitle{line-height:1.5}
+  .mobile-nav{min-height:64px;padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right));}
+  .mobile-nav button{min-width:54px;min-height:44px;justify-content:center;font-weight:600}
+  .mobile-nav button:focus-visible,.icon-button:focus-visible,.nav-item:focus-visible{outline:3px solid #91a8ff;outline-offset:2px}
+  .profile-form-grid{grid-template-columns:1fr}
+  .profile-form-footer{align-items:stretch;flex-direction:column}
+  .profile-form-footer .primary-button{width:100%}
+  .knowledge-form-footer{align-items:stretch;flex-direction:column}
+  .knowledge-form-footer .primary-button{width:100%}
+  .workspace-form-actions button{min-height:42px}
+}
+@media(max-width:380px){
+  .mobile-nav button{min-width:48px;padding-left:4px;padding-right:4px}
+  .mobile-nav button span{font-size:8px}
+}
