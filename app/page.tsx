@@ -303,7 +303,7 @@ function AssistantPanel() {
     <section className="panel assistant-panel">
       <div className="assistant-top">
         <div className="robot"><Bot size={25}/></div>
-        <div><div className="assistant-title">Meet your SEN AI assistant</div><div className="online">● Secure business assistant {provider ? "· " + (provider === "gemini" ? "Gemini" : "OpenAI") : "· waiting for AI key"}</div></div>
+        <div><div className="assistant-title">Meet your SEN AI assistant</div><div className="online">● Secure business assistant {provider ? "· " + (provider === "openrouter" ? "OpenRouter" : provider === "gemini" ? "Gemini" : "OpenAI") : "· waiting for AI key"}</div></div>
       </div>
       <p className="assistant-copy">Ask questions, plan work, or draft customer replies. SEN AI reads only the selected workspace profile for now. Products, customer records, inboxes and orders are not connected yet.</p>
       {businesses.length > 1 && <label className="assistant-business-select"><span>Business workspace</span><select value={businessId} onChange={event => {setBusinessId(event.target.value);setMessages([]);setError("");}}>{businesses.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>}
