@@ -591,7 +591,7 @@ export default function Home() {
   const [active, setActive] = useState("Overview");
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notice, setNotice] = useState("");
-  const [mobileSection, setMobileSection] = useState<"Home" | "Inbox" | "Reports" | "Connect">("Home");
+  const [mobileSection, setMobileSection] = useState<"Home" | "Inbox" | "Reports" | "Connect" | "Assistant">("Home");
   const [mobileBusinessName, setMobileBusinessName] = useState("Your business");
   useEffect(() => {
     let alive = true;
