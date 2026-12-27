@@ -437,6 +437,111 @@ function BusinessKnowledgePanel() {
   );
 }
 
+
+function ReferenceMobileApp({
+  section,
+  setSection,
+  businessName,
+  onNotice,
+}: {
+  section: "Home" | "Inbox" | "Reports" | "Connect";
+  setSection: (section: "Home" | "Inbox" | "Reports" | "Connect") => void;
+  businessName: string;
+  onNotice: (message: string) => void;
+}) {
+  const providers = [
+    { name: "LinkedIn", mark: "in", color: "#0a66c2" },
+    { name: "WhatsApp", mark: "W", color: "#20b85a" },
+    { name: "Telegram", mark: "T", color: "#27a5df" },
+    { name: "Instagram", mark: "I", color: "#c13584" },
+    { name: "Facebook", mark: "f", color: "#1877f2" },
+    { name: "Google Messages", mark: "GM", color: "#1a73e8" },
+    { name: "Google", mark: "G", color: "#ea4335" },
+  ];
+
+  return (
+    <div className="reference-mobile-app">
+      {section === "Home" && (
+        <>
+          <section className="reference-welcome">
+            <div className="reference-robot-art" aria-hidden="true"><Bot size={104} strokeWidth={1.35}/></div>
+            <div className="reference-welcome-copy">
+              <h1>Welcome back!</h1>
+              <p>Your AI Business Manager is here to help your business grow.</p>
+            </div>
+          </section>
+          <section className="reference-analytics">
+            <div><strong>Business overview</strong><p>Live results will appear when your business accounts are connected.</p></div>
+            <button type="button" onClick={() => setSection("Reports")}>View analytics</button>
+          </section>
+          <section className="reference-stats" aria-label="Business statistics">
+            <article className="reference-stat messages"><span>💬 New messages</span><strong>—</strong><small>Connect an inbox to see messages</small></article>
+            <article className="reference-stat orders"><span>🛒 New orders</span><strong>—</strong><small>Connect your order system</small></article>
+            <article className="reference-stat reservations"><span>📅 Reservations</span><strong>—</strong><small>Connect your booking system</small></article>
+            <article className="reference-stat customers"><span>👥 Customers</span><strong>—</strong><small>Customer totals will appear here</small></article>
+          </section>
+          <section className="reference-business-tools">
+            <h2>Business tools</h2>
+            <button type="button" onClick={() => onNotice("Your AI Assistant is available in the business workspace.")}>🤖 AI Assistant <span>Open</span></button>
+            <button type="button" onClick={() => setSection("Inbox")}>💬 Customer inbox <span>Open</span></button>
+            <button type="button" onClick={() => setSection("Connect")}>🔗 Connect accounts <span>Open</span></button>
+          </section>
+        </>
+      )}
+
+      {section === "Inbox" && (
+        <section className="reference-inbox">
+          <h1>AI Inbox <span className="reference-live-dot"/> Live</h1>
+          <div className="reference-empty-inbox">
+            <div className="reference-empty-icon">💬</div>
+            <h2>Your customer messages will appear here</h2>
+            <p>No messaging account is connected yet. Connect a supported account to receive real conversations and let SEN AI prepare replies.</p>
+            <button type="button" onClick={() => setSection("Connect")}>Connect an account</button>
+          </div>
+        </section>
+      )}
+
+      {section === "Reports" && (
+        <section className="reference-reports">
+          <h1>Business reports</h1>
+          <p>Reports will use your real business activity. Connect your business systems to begin collecting data.</p>
+          <div className="reference-report-card"><strong>Messages</strong><span>Not connected</span></div>
+          <div className="reference-report-card"><strong>Orders</strong><span>Not connected</span></div>
+          <div className="reference-report-card"><strong>Reservations</strong><span>Not connected</span></div>
+          <div className="reference-report-card"><strong>Customers</strong><span>Not connected</span></div>
+        </section>
+      )}
+
+      {section === "Connect" && (
+        <section className="reference-connect">
+          <h1>Connect an account</h1>
+          <p>Choose a provider to get started.</p>
+          {providers.map((provider) => (
+            <div className="reference-provider" key={provider.name}>
+              <span className="reference-provider-mark" style={{ background: provider.color }}>{provider.mark}</span>
+              <strong>{provider.name}</strong>
+              <button type="button" onClick={() => onNotice(provider.name + " connection is not configured yet. No account has been connected.")}>Connect</button>
+            </div>
+          ))}
+        </section>
+      )}
+
+      <nav className="reference-bottom-nav" aria-label="Main navigation">
+        {([
+          { name: "Home", icon: "🏠" },
+          { name: "Inbox", icon: "💬" },
+          { name: "Reports", icon: "📊" },
+          { name: "Connect", icon: "🔗" },
+        ] as const).map((item) => (
+          <button key={item.name} type="button" className={section === item.name ? "active" : ""} onClick={() => setSection(item.name)}>
+            <span>{item.icon}</span>{item.name}
+          </button>
+        ))}
+      </nav>
+    </div>
+  );
+}
+
 const stats = [
   { label: "Total customers", value: "—", note: "Connect your customer data", icon: Users, tint: "#edf1ff", color: "#5572e8" },
   { label: "Messages to review", value: "—", note: "Your inbox will appear here", icon: Mail, tint: "#e9f8f3", color: "#1a9d78" },
@@ -448,6 +553,24 @@ export default function Home() {
   const [active, setActive] = useState("Overview");
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notice, setNotice] = useState("");
+  const [mobileSection, setMobileSection] = useState<"Home" | "Inbox" | "Reports" | "Connect">("Home");
+  const [mobileBusinessName, setMobileBusinessName] = useState("Your business");
+  useEffect(() => {
+    let alive = true;
+    async function loadMobileBusinessName() {
+      try {
+        const supabase = createClient();
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return;
+        const { data } = await supabase.from("businesses").select("name").order("created_at", { ascending: true }).limit(1).maybeSingle();
+        if (alive && data?.name) setMobileBusinessName(data.name);
+      } catch {
+        // Keep the neutral label if the workspace cannot be loaded.
+      }
+    }
+    void loadMobileBusinessName();
+    return () => { alive = false; };
+  }, []);
   const choose = (label: string) => { setActive(label); setMobileOpen(false); if (label !== "Overview") setNotice(label + " workspace is being prepared. Connect your business data to activate it."); else setNotice(""); };
 
   return (
@@ -474,7 +597,7 @@ export default function Home() {
 
       <main className="main-area">
         <header className="topbar">
-          <div className="mobile-brand"><span className="mobile-brand-mark"><Bot size={19}/></span><span><strong>SEN AI</strong><small>BUSINESS MANAGER</small></span><b className="senegal-flag" aria-label="Senegal flag">🇸🇳</b></div>
+          <div className="mobile-brand"><span className="reference-brand-line"><strong>SEN <b>AI</b></strong><span aria-label="Senegal flag">🇸🇳</span></span><span className="reference-business-name">{mobileBusinessName}</span></div>
           <div className="crumb"><span>Workspace</span><span style={{padding:"0 8px"}}>/</span><b>{active}</b></div>
           <div className="top-actions">
             <div className="date-chip"><CalendarDays size={13} style={{display:"inline",marginRight:7,verticalAlign:"-2px"}}/>Your business workspace</div>
@@ -483,6 +606,7 @@ export default function Home() {
             <button className="icon-button mobile-menu" aria-label="Open menu" onClick={() => setMobileOpen(!mobileOpen)}>{mobileOpen?<X size={18}/>:<Menu size={18}/>}</button>
           </div>
         </header>
+        <ReferenceMobileApp section={mobileSection} setSection={setMobileSection} businessName={mobileBusinessName} onNotice={setNotice} />
 
         {mobileOpen && <div className="panel" style={{marginBottom:18}}><div className="nav-list">{navItems.map(({label,icon:Icon})=><button key={label} onClick={()=>choose(label)} className="nav-item" style={{color:"#42516a"}}><Icon size={17}/>{label}</button>)}</div></div>}
 
