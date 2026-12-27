@@ -443,8 +443,8 @@ function ReferenceMobileApp({
   setSection,
   onNotice,
 }: {
-  section: "Home" | "Inbox" | "Reports" | "Connect";
-  setSection: (section: "Home" | "Inbox" | "Reports" | "Connect") => void;
+  section: "Home" | "Inbox" | "Reports" | "Connect" | "Assistant";
+  setSection: (section: "Home" | "Inbox" | "Reports" | "Connect" | "Assistant") => void;
   onNotice: (message: string) => void;
 }) {
   const providers = [
@@ -510,7 +510,7 @@ function ReferenceMobileApp({
           </section>
           <section className="reference-business-tools">
             <h2>Business tools</h2>
-            <button type="button" onClick={() => onNotice("Your AI Assistant is available in the business workspace.")}>🤖 AI Assistant <span>Open</span></button>
+            <button type="button" onClick={() => setSection("Assistant")}>🤖 AI Assistant <span>Open</span></button>
             <button type="button" onClick={() => setSection("Inbox")}>💬 Customer inbox <span>Open</span></button>
             <button type="button" onClick={() => setSection("Connect")}>🔗 Connect accounts <span>Open</span></button>
           </section>
@@ -537,6 +537,16 @@ function ReferenceMobileApp({
           <div className="reference-report-card"><strong>Orders</strong><span>Not connected</span></div>
           <div className="reference-report-card"><strong>Reservations</strong><span>Not connected</span></div>
           <div className="reference-report-card"><strong>Customers</strong><span>Not connected</span></div>
+        </section>
+      )}
+
+      {section === "Assistant" && (
+        <section className="reference-ai-workspace">
+          <button type="button" className="reference-ai-back" onClick={() => setSection("Home")}>← Back to Home</button>
+          <WorkspacePanel />
+          <BusinessProfilePanel />
+          <AssistantPanel />
+          <BusinessKnowledgePanel />
         </section>
       )}
 
