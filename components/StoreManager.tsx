@@ -75,7 +75,7 @@ export default function StoreManager({ businessId }: { businessId: string }) {
       <input required maxLength={160} placeholder="Product name" value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })}/>
       <textarea maxLength={1000} placeholder="Product description" value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })}/>
       <input required type="number" min="0" step="0.01" placeholder="Price" value={draft.price} onChange={e => setDraft({ ...draft, price: e.target.value })}/>
-      <input required maxLength={3} minLength={3} placeholder="Currency (XOF)" value={draft.currency_code} onChange={e => setDraft({ ...draft, currency_code: e.target.value.toUpperCase() }}/>
+      <input required maxLength={3} minLength={3} placeholder="Currency (XOF)" value={draft.currency_code} onChange={e => setDraft({ ...draft, currency_code: e.target.value.toUpperCase() })}/>
       <input type="url" placeholder="Product photo URL (optional)" value={draft.image_url} onChange={e => setDraft({ ...draft, image_url: e.target.value })}/>
       <button className="sen-primary" disabled={busy}>{busy ? "Saving…" : "Add product"}</button>
     </form>
