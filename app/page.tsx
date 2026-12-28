@@ -177,10 +177,12 @@ export default function Home() {
 
   async function toggleImportantMessage(item:InboxMessage) {
     const next=!item.is_important;
-    const {error:updateError}=await db.from("business_messages").update({is_important:next}).eq("id",item.id);
+    const {data:updated,error:updateError}=await db.from("business_messages").update({is_important:next}).eq("id",item.id).select("id,is_important").maybeSingle();
     if(updateError){setError(updateError.message);return;}
-    setInboxMessages(current=>current.map(row=>row.id===item.id?{...row,is_important:next}:row));
-    setImportantMessages(current=>next?[{...item,is_important:true},...current.filter(row=>row.id!==item.id)].slice(0,20):current.filter(row=>row.id!==item.id));
+    if(!updated){setError("The message was not updated. Please confirm you have Inbox access, then refresh and try again.");return;}
+    setInboxMessages(current=>current.map(row=>row.id===item.id?{...row,is_important:updated.is_important}:row));
+    setImportantMessages(current=>updated.is_important?[{...item,is_important:true},...current.filter(row=>row.id!==item.id)].slice(0,20):current.filter(row=>row.id!==item.id));
+    await refreshInbox();
   }
 
   async function copyAccountCode() {
