@@ -44,7 +44,6 @@ function renderKnowledgeValue(value: unknown): ReactNode {
 function getBusinessImageUrls(knowledge: Record<string, unknown>): string[] { const branch=parseBranch(knowledge.branch); const values=[...(Array.isArray(knowledge.image_urls)?knowledge.image_urls:[]),...(Array.isArray(branch?.image_urls)?branch.image_urls:[]),branch?.image_url,knowledge.image_url]; return [...new Set(values.map(cleanSourceUrl).filter(Boolean))]; }
 
 type Business = { id: string; name: string; business_type: string; website: string | null; knowledge: Record<string, unknown> | null; created_at: string; profile_image_url?: string | null };
-type ConnectedAccount = { account_id:string; provider:string; account_name:string|null; status:string };
 type InboxConversation = { id:string; channel:string; customer_name:string|null; status:string; last_message:string|null; updated_at:string; external_account_id:string|null; external_chat_id:string|null };
 type InboxMessage = { id:string; sender:string; content:string; created_at:string; attachments?:unknown[]; is_important?:boolean; conversation_id?:string };
 const pages = ["home","inbox","reports","orders","my-orders","bookings","customers","settings","help","plans","menu"] as const;
@@ -78,8 +77,6 @@ export default function Home() {
   const [replyText,setReplyText] = useState("");
   const [inboxLoading,setInboxLoading] = useState(false);
   const [sendingReply,setSendingReply] = useState(false);
-  const [syncingInbox,setSyncingInbox] = useState(false);
-  const [inboxSyncNotice,setInboxSyncNotice] = useState("");
   const [pendingOrderCount,setPendingOrderCount] = useState(0);
 
   useEffect(()=>{ if(!activeBusiness){setPendingOrderCount(0);return;} let alive=true; const refresh=async()=>{const {count,error}=await db.from("business_orders").select("id",{count:"exact",head:true}).eq("business_id",activeBusiness.id).eq("status","pending"); if(alive&&!error)setPendingOrderCount(count??0);}; void refresh(); const timer=setInterval(()=>void refresh(),30000); return ()=>{alive=false;clearInterval(timer);};},[db,activeBusiness?.id]);
@@ -157,12 +154,6 @@ export default function Home() {
     finally{setAnalysisBusy(false);}
   }
 
-  async function loadConnectedAccounts(businessId:string) {
-    const {data,error:queryError}=await db.from("connected_accounts").select("account_id,provider,account_name,status").eq("business_id",businessId).order("created_at",{ascending:true});
-    if(queryError){setError(queryError.message);return;}
-    setConnectedAccounts((data??[]) as ConnectedAccount[]);
-  }
-
   async function loadInboxMessages(conversationId:string) {
     const {data,error:queryError}=await db.from("business_messages").select("id,sender,content,created_at,attachments,is_important,conversation_id").eq("conversation_id",conversationId).order("created_at",{ascending:true}).limit(200);
     if(queryError){setError(queryError.message);return;}
@@ -188,21 +179,6 @@ export default function Home() {
     setImportantMessages(current=>next?[{...item,is_important:true},...current.filter(row=>row.id!==item.id)].slice(0,20):current.filter(row=>row.id!==item.id));
   }
 
-  async function syncConnectedInbox() {
-    if(!activeBusiness)return;
-    setSyncingInbox(true);setInboxSyncNotice("");setError("");
-    try{
-      const {data,error:invokeError}=await db.functions.invoke("unipile-inbox-sync",{body:{businessId:activeBusiness.id}});
-      if(invokeError){let detail:any=null;try{detail=await invokeError.context?.json?.()}catch{};throw new Error(detail?.error||invokeError.message||"Could not import connected messages.");}
-      if(data?.error)throw new Error(String(data.error));
-      await refreshInbox();
-      const imported=Number(data?.messages_imported??0);
-      const errors=Array.isArray(data?.errors)?data.errors:[];
-      setInboxSyncNotice(errors.length? `Imported ${imported} messages. Some accounts could not sync: ${errors.join(" · ")}` : `Refresh complete. Imported ${imported} new messages from ${Number(data?.accounts_synced??0)} connected account(s).`);
-    }catch(err){setError(err instanceof Error?err.message:"Could not refresh connected messages.");}
-    finally{setSyncingInbox(false);}
-  }
-
   async function sendInboxReply() {
     if(!selectedConversationId||!replyText.trim())return;
     setSendingReply(true);setError("");
@@ -222,26 +198,6 @@ export default function Home() {
     return()=>window.clearInterval(timer);
   },[page,activeBusiness?.id,selectedConversationId]);
 
-  async function startConnect(provider:string) {
-    setConnectBusy(provider);setConnectNotice("");setError("");
-    try {
-      if(!activeBusiness)throw new Error("Create or select a business before connecting an account.");
-      const {data,error:invokeError}=await db.functions.invoke("unipile-connect-link",{body:{provider,businessId:activeBusiness.id}});
-      if(invokeError) {
-        let details: any = null;
-        try { details = await invokeError.context?.json?.(); } catch {}
-        throw new Error(details?.error || details?.message || invokeError.message || "The account provider rejected the connection request.");
-      }
-      if(data?.error) throw new Error(String(data.error));
-      const url=typeof data?.url==="string"?data.url:"";
-      if(!url||!url.startsWith("https://")) throw new Error(data?.error||"Could not create the provider connection link.");
-      window.location.assign(url);
-    } catch(err) {
-      setError(err instanceof Error?err.message:"Could not start provider connection.");
-      setConnectBusy(null);
-    }
-  }
-
   async function logout(){await db.auth.signOut();setPage("home");setMessage("You are logged out.");}
   const go=(next:Page)=>{setPage(next);if(next==="inbox")void refreshInbox();window.scrollTo({top:0,behavior:"smooth"});};
 
@@ -260,7 +216,7 @@ export default function Home() {
         <div className="sen-card"><h2>Business tools</h2><div className="sen-grid sen-tools"><button onClick={()=>go("inbox")}>💬<br/>Auto reply</button><button onClick={()=>go("bookings")}>📅<br/>Manage bookings</button><button onClick={()=>go("orders")}>📦<br/>Track orders</button><button onClick={()=>go("inbox")}>✉️<br/>Inbox</button><button onClick={()=>go("reports")}>📊<br/>Sales reports</button></div></div>
         </>}
       </section>}
-      {page!=="home"&&<section className="sen-page"><div className="sen-card"><h2>{labels[page]}</h2>{page==="inbox"?<><p>Customer conversations in one place. Open a conversation to read and reply manually.</p><div className="sen-row" style={{alignItems:"center",gap:10,flexWrap:"wrap"}}></div>{inboxSyncNotice&&<p className="sen-message" role="status">{inboxSyncNotice}</p>}<div className="sen-card"><h3>Important Messages</h3>{importantMessages.length===0?<p>No important messages marked yet. Use the star on a message to keep it here.</p>:importantMessages.map(item=><div key={item.id} className="sen-row" style={{alignItems:"center",gap:8}}><div style={{flex:1,minWidth:0}}><b>{inboxConversations.find(row=>row.id===item.conversation_id)?.customer_name||"Customer"}</b><p style={{margin:"4px 0",overflowWrap:"anywhere"}}>{formatInboxContent(item.content)}</p><small>{inboxConversations.find(row=>row.id===item.conversation_id)?.channel||"Connected account"} · {new Date(item.created_at).toLocaleString()}</small></div><button onClick={()=>void toggleImportantMessage(item)} aria-label="Remove from important messages">★</button></div>)}</div>{inboxLoading&&<p>Loading conversations…</p>}{inboxConversations.length===0?<div className="sen-empty-state"><b>No customer messages yet</b><p>When a customer messages one of your connected accounts, the conversation will appear here.</p></div>:<div className="sen-inbox-layout" style={{display:"grid",gridTemplateColumns:"minmax(120px,0.85fr) minmax(0,1.5fr)",gap:12,minHeight:420}}><div className="sen-inbox-list" style={{borderRight:"1px solid #e5e7eb",paddingRight:8}}>{inboxConversations.map(conversation=><button key={conversation.id} onClick={()=>{setSelectedConversationId(conversation.id);void loadInboxMessages(conversation.id);}} style={{display:"block",width:"100%",textAlign:"left",padding:10,marginBottom:6,borderRadius:10,border:selectedConversationId===conversation.id?"1px solid #2563eb":"1px solid #e5e7eb",background:selectedConversationId===conversation.id?"#eff6ff":"white",color:"#172033"}}><b>{conversation.customer_name||"Customer"}</b><small style={{display:"block",opacity:.7}}>{conversation.channel}</small><small style={{display:"block",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{formatInboxContent(conversation.last_message||"Open conversation")}</small></button>)}</div><div className="sen-inbox-chat">{selectedConversationId?<><div style={{paddingBottom:10,borderBottom:"1px solid #e5e7eb"}}><b>{inboxConversations.find(row=>row.id===selectedConversationId)?.customer_name||"Customer"}</b><small style={{display:"block",opacity:.7}}>{inboxConversations.find(row=>row.id===selectedConversationId)?.channel} · Conversation</small></div><div style={{minHeight:260,maxHeight:380,overflowY:"auto",padding:"12px 2px"}}>{inboxMessages.map(item=><div key={item.id} style={{display:"flex",justifyContent:item.sender==="customer"?"flex-start":"flex-end",marginBottom:8}}><div style={{maxWidth:"85%",padding:"9px 12px",borderRadius:12,background:item.sender==="customer"?"#f1f5f9":"#dbeafe",color:"#172033",whiteSpace:"pre-wrap",overflowWrap:"anywhere"}} >{formatInboxContent(item.content)}<small style={{display:"block",opacity:.6,marginTop:4}}>{new Date(item.created_at).toLocaleString()}</small><button type="button" onClick={()=>void toggleImportantMessage(item)} aria-label={item.is_important?"Remove from important messages":"Mark as important"} style={{display:"block",marginTop:4,fontSize:12,background:"transparent",border:0,color:item.is_important?"#b7791f":"#64748b"}}>{item.is_important?"★ Important":"☆ Mark important"}</button></div></div>)}</div><div style={{fontSize:12,color:"#64748b",marginBottom:6}}>Manual reply · AI is not required</div><form onSubmit={e=>{e.preventDefault();void sendInboxReply();}} style={{display:"flex",gap:8,alignItems:"end"}}><textarea aria-label="Reply to customer" placeholder="Write your reply…" value={replyText} onChange={e=>setReplyText(e.target.value)} rows={2} style={{flex:1,minWidth:0,resize:"vertical"}}/><button className="sen-primary" disabled={sendingReply||!replyText.trim()}>{sendingReply?"Sending…":"Send"}</button></form></>:<p>Select a conversation to read messages.</p>}</div></div>}</>:page==="menu"?<div className="sen-grid sen-menu">{(["orders","my-orders","bookings","customers","reports","settings","help","plans"] as Page[]).map(p=><button key={p} onClick={()=>go(p)}>{labels[p]}</button>)}</div>:<>{page==="orders"?(activeBusiness?<OrdersManager businessId={activeBusiness.id}/>:<p>Create your business profile first.</p>):page==="my-orders"?<CustomerOrders/>:page==="settings"?(activeBusiness?<section className="sen-card" style={{marginTop:16}}><h2>Profile settings</h2><p>Edit your shop profile and add products one at a time with each product’s photo and price.</p><StoreManager businessId={activeBusiness.id} onClose={()=>{void loadBusinesses();go("home");}}/></section>:<p>Create your business profile first.</p>):page==="help"||page==="plans"?<p>Coming soon</p>:<p>No data yet</p>}</>}</div></section>}
+      {page!=="home"&&<section className="sen-page"><div className="sen-card"><h2>{labels[page]}</h2>{page==="inbox"?<><p>Customer conversations in one place. Open a conversation to read and reply manually.</p><div className="sen-row" style={{alignItems:"center",gap:10,flexWrap:"wrap"}}></div><div className="sen-card"><h3>Important Messages</h3>{importantMessages.length===0?<p>No important messages marked yet. Use the star on a message to keep it here.</p>:importantMessages.map(item=><div key={item.id} className="sen-row" style={{alignItems:"center",gap:8}}><div style={{flex:1,minWidth:0}}><b>{inboxConversations.find(row=>row.id===item.conversation_id)?.customer_name||"Customer"}</b><p style={{margin:"4px 0",overflowWrap:"anywhere"}}>{formatInboxContent(item.content)}</p><small>{inboxConversations.find(row=>row.id===item.conversation_id)?.channel||"Connected account"} · {new Date(item.created_at).toLocaleString()}</small></div><button onClick={()=>void toggleImportantMessage(item)} aria-label="Remove from important messages">★</button></div>)}</div>{inboxLoading&&<p>Loading conversations…</p>}{inboxConversations.length===0?<div className="sen-empty-state"><b>No customer messages yet</b><p>When a customer messages one of your connected accounts, the conversation will appear here.</p></div>:<div className="sen-inbox-layout" style={{display:"grid",gridTemplateColumns:"minmax(120px,0.85fr) minmax(0,1.5fr)",gap:12,minHeight:420}}><div className="sen-inbox-list" style={{borderRight:"1px solid #e5e7eb",paddingRight:8}}>{inboxConversations.map(conversation=><button key={conversation.id} onClick={()=>{setSelectedConversationId(conversation.id);void loadInboxMessages(conversation.id);}} style={{display:"block",width:"100%",textAlign:"left",padding:10,marginBottom:6,borderRadius:10,border:selectedConversationId===conversation.id?"1px solid #2563eb":"1px solid #e5e7eb",background:selectedConversationId===conversation.id?"#eff6ff":"white",color:"#172033"}}><b>{conversation.customer_name||"Customer"}</b><small style={{display:"block",opacity:.7}}>{conversation.channel}</small><small style={{display:"block",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{formatInboxContent(conversation.last_message||"Open conversation")}</small></button>)}</div><div className="sen-inbox-chat">{selectedConversationId?<><div style={{paddingBottom:10,borderBottom:"1px solid #e5e7eb"}}><b>{inboxConversations.find(row=>row.id===selectedConversationId)?.customer_name||"Customer"}</b><small style={{display:"block",opacity:.7}}>{inboxConversations.find(row=>row.id===selectedConversationId)?.channel} · Conversation</small></div><div style={{minHeight:260,maxHeight:380,overflowY:"auto",padding:"12px 2px"}}>{inboxMessages.map(item=><div key={item.id} style={{display:"flex",justifyContent:item.sender==="customer"?"flex-start":"flex-end",marginBottom:8}}><div style={{maxWidth:"85%",padding:"9px 12px",borderRadius:12,background:item.sender==="customer"?"#f1f5f9":"#dbeafe",color:"#172033",whiteSpace:"pre-wrap",overflowWrap:"anywhere"}} >{formatInboxContent(item.content)}<small style={{display:"block",opacity:.6,marginTop:4}}>{new Date(item.created_at).toLocaleString()}</small><button type="button" onClick={()=>void toggleImportantMessage(item)} aria-label={item.is_important?"Remove from important messages":"Mark as important"} style={{display:"block",marginTop:4,fontSize:12,background:"transparent",border:0,color:item.is_important?"#b7791f":"#64748b"}}>{item.is_important?"★ Important":"☆ Mark important"}</button></div></div>)}</div><div style={{fontSize:12,color:"#64748b",marginBottom:6}}>Manual reply · AI is not required</div><form onSubmit={e=>{e.preventDefault();void sendInboxReply();}} style={{display:"flex",gap:8,alignItems:"end"}}><textarea aria-label="Reply to customer" placeholder="Write your reply…" value={replyText} onChange={e=>setReplyText(e.target.value)} rows={2} style={{flex:1,minWidth:0,resize:"vertical"}}/><button className="sen-primary" disabled={sendingReply||!replyText.trim()}>{sendingReply?"Sending…":"Send"}</button></form></>:<p>Select a conversation to read messages.</p>}</div></div>}</>:page==="menu"?<div className="sen-grid sen-menu">{(["orders","my-orders","bookings","customers","reports","settings","help","plans"] as Page[]).map(p=><button key={p} onClick={()=>go(p)}>{labels[p]}</button>)}</div>:<>{page==="orders"?(activeBusiness?<OrdersManager businessId={activeBusiness.id}/>:<p>Create your business profile first.</p>):page==="my-orders"?<CustomerOrders/>:page==="settings"?(activeBusiness?<section className="sen-card" style={{marginTop:16}}><h2>Profile settings</h2><p>Edit your shop profile and add products one at a time with each product’s photo and price.</p><StoreManager businessId={activeBusiness.id} onClose={()=>{void loadBusinesses();go("home");}}/></section>:<p>Create your business profile first.</p>):page==="help"||page==="plans"?<p>Coming soon</p>:<p>No data yet</p>}</>}</div></section>}
       {error&&<p className="sen-error" role="alert">{error}</p>}{message&&<p className="sen-message" role="status">{message}</p>}
     </main>
     <CustomerBrowser />
