@@ -114,6 +114,8 @@ export default function CustomerBrowser() {
   async function placeOrder(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selected || !cartProducts.length) return;
+    const { data: authData, error: authError } = await db.auth.getUser();
+    if (authError || !authData.user) { setError("Please sign in to place an order. After checkout, track it under Menu → My Orders."); return; }
     setOrderBusy(true); setOrderMessage(""); setError("");
     try {
       const { data, error: orderError } = await db.functions.invoke("customer-shop-order", {
@@ -123,7 +125,7 @@ export default function CustomerBrowser() {
         let detail: any = null; try { detail = await orderError.context?.json?.(); } catch {}
         throw new Error(detail?.error || orderError.message || "Order could not be submitted.");
       }
-      setOrderMessage("Order placed successfully! Order reference: " + String(data?.order_id || ""));
+      setOrderMessage("Order placed successfully! Order reference: " + String(data?.order_id || "") + ". Track its status under Menu → My Orders.");
       setCart({}); setCheckout(false); setCustomer({ name: "", phone: "", address: "", note: "" });
     } catch (err) { setError(err instanceof Error ? err.message : "Order could not be submitted."); }
     finally { setOrderBusy(false); }
