@@ -43,7 +43,7 @@ function renderKnowledgeValue(value: unknown): ReactNode {
 
 function getBusinessImageUrls(knowledge: Record<string, unknown>): string[] { const branch=parseBranch(knowledge.branch); const values=[...(Array.isArray(knowledge.image_urls)?knowledge.image_urls:[]),...(Array.isArray(branch?.image_urls)?branch.image_urls:[]),branch?.image_url,knowledge.image_url]; return [...new Set(values.map(cleanSourceUrl).filter(Boolean))]; }
 
-type Business = { id: string; name: string; business_type: string; website: string | null; knowledge: Record<string, unknown> | null; created_at: string; profile_image_url?: string | null; account_code: string };
+type Business = { id: string; owner_id: string; name: string; business_type: string; website: string | null; knowledge: Record<string, unknown> | null; created_at: string; profile_image_url?: string | null; account_code: string };
 type InboxConversation = { id:string; channel:string; customer_name:string|null; status:string; last_message:string|null; updated_at:string; external_account_id:string|null; external_chat_id:string|null };
 type InboxMessage = { id:string; sender:string; content:string; created_at:string; attachments?:unknown[]; is_important?:boolean; conversation_id?:string };
 const pages = ["home","inbox","reports","orders","my-orders","bookings","customers","settings","help","plans","menu"] as const;
@@ -54,6 +54,7 @@ export default function Home() {
   const db = createClient();
   const [sessionReady,setSessionReady] = useState(false);
   const [userEmail,setUserEmail] = useState("");
+  const [currentUserId,setCurrentUserId] = useState("");
   const [businesses,setBusinesses] = useState<Business[]>([]);
   const [activeBusiness,setActiveBusiness] = useState<Business|null>(null);
   const [page,setPage] = useState<Page>("home");
@@ -85,8 +86,8 @@ export default function Home() {
     const {data:{user},error:authError}=await db.auth.getUser();
     if(authError) {setError(authError.message);return;}
     if(!user) {setSessionReady(true);return;}
-    setUserEmail(user.email??"");
-    const {data,error:queryError}=await db.from("businesses").select("id,name,business_type,website,knowledge,created_at,profile_image_url,account_code").order("created_at",{ascending:true});
+    setUserEmail(user.email??"");setCurrentUserId(user.id);
+    const {data,error:queryError}=await db.from("businesses").select("id,owner_id,name,business_type,website,knowledge,created_at,profile_image_url,account_code").order("created_at",{ascending:true});
     if(queryError){setError(queryError.message);setSessionReady(true);return;}
     const rows=(data??[]) as Business[];
     setBusinesses(rows);setActiveBusiness(rows[0]??null);setWebsite(rows[0]?.website??"");setKnowledge(rows[0]?.knowledge??null);setSessionReady(true);
@@ -101,7 +102,7 @@ export default function Home() {
     const {data:{subscription}}=db.auth.onAuthStateChange((_event,session)=>{
       if(!alive)return;
       if(session) {setSessionReady(false);void loadBusinesses();}
-      else {setUserEmail("");setBusinesses([]);setActiveBusiness(null);setSessionReady(true);}
+      else {setUserEmail("");setCurrentUserId("");setBusinesses([]);setActiveBusiness(null);setPage("home");setSessionReady(true);}
     });
     return ()=>{alive=false;subscription.unsubscribe();};
   },[]);
@@ -215,7 +216,7 @@ export default function Home() {
   if(!userEmail)return <><div className="sen-auth" id="auth"><div className="sen-auth-card"><div className="sen-robot"><img src={ROBOT} alt="SEN AI robot" /></div><h1>SEN AI 🇸🇳</h1><p className="sen-muted">Your mobile business manager</p><div className="sen-auth-tabs"><button className={mode==="login"?"active":""} onClick={()=>setMode("login")}>Log in</button><button className={mode==="signup"?"active":""} onClick={()=>setMode("signup")}>Create account</button></div><form onSubmit={authSubmit}><input type="email" autoComplete="email" placeholder="Email" value={email} onChange={e=>setEmail(e.target.value)} required/><input type="password" autoComplete={mode==="login"?"current-password":"new-password"} placeholder="Password (8+ characters)" minLength={8} value={password} onChange={e=>setPassword(e.target.value)} required/><button className="sen-primary" disabled={loading}>{loading?"Please wait…":mode==="login"?"Log in":"Create account"}</button></form>{error&&<p className="sen-error" role="alert">{error}</p>}{message&&<p className="sen-message" role="status">{message}</p>}</div></div><CustomerBrowser /></>;
 
   return <div className="sen-app">
-    <header className="sen-header"><div><b>SEN <i>AI</i></b> 🇸🇳<small>{activeBusiness?.name??"Your business"}</small></div>{businesses.length>1&&<select className="sen-business-switcher" aria-label="Choose business workspace" value={activeBusiness?.id??""} onChange={e=>{const selected=businesses.find(item=>item.id===e.target.value)??null;setActiveBusiness(selected);setWebsite(selected?.website??"");setKnowledge(selected?.knowledge??null);setAnalysisMessage("");setError("");setMessage("");}}>{businesses.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select>}<span>🔔</span><button onClick={logout}>Log out</button><button type="button" className="sen-avatar" aria-label="Open profile settings" title="Profile settings" style={{width:76,height:76,minWidth:76,borderRadius:"50%",overflow:"hidden",padding:0}} onClick={()=>go("settings")}>{activeBusiness?.profile_image_url?<img src={activeBusiness.profile_image_url} alt="Shop profile" style={{width:"100%",height:"100%",objectFit:"cover",borderRadius:"50%"}}/>:"👤"}</button></header>
+    <header className="sen-header"><div><b>SEN <i>AI</i></b> 🇸🇳<small>{activeBusiness?.name??"Your business"}</small></div>{businesses.length>1&&<select className="sen-business-switcher" aria-label="Choose business workspace" value={activeBusiness?.id??""} onChange={e=>{const selected=businesses.find(item=>item.id===e.target.value)??null;setActiveBusiness(selected);setPage(selected&&selected.owner_id!==currentUserId?"inbox":"home");setWebsite(selected?.website??"");setKnowledge(selected?.knowledge??null);setAnalysisMessage("");setError("");setMessage("");}}>{businesses.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select>}<span>🔔</span><button onClick={logout}>Log out</button><button type="button" className="sen-avatar" aria-label="Open profile settings" title="Profile settings" style={{width:76,height:76,minWidth:76,borderRadius:"50%",overflow:"hidden",padding:0}} onClick={()=>go("settings")}>{activeBusiness?.profile_image_url?<img src={activeBusiness.profile_image_url} alt="Shop profile" style={{width:"100%",height:"100%",objectFit:"cover",borderRadius:"50%"}}/>:"👤"}</button></header>
     <main className="sen-main">
       {page==="home"&&<section className="sen-page">
         <div className="sen-card sen-hero"><div className="sen-hero-robot"><img src={ROBOT} alt="SEN AI robot" /></div><div><h1>Welcome back!</h1><p>Your AI Business Manager is here to help your business grow.</p></div></div>
@@ -235,6 +236,6 @@ export default function Home() {
       {error&&<p className="sen-error" role="alert">{error}</p>}{message&&<p className="sen-message" role="status">{message}</p>}
     </main>
     <CustomerBrowser />
-    <nav className="sen-nav">{(["home","inbox","reports","menu"] as Page[]).map((p)=> <button className={page===p?"on":""} key={p} onClick={()=>go(p)}>{p==="home"?"🏠":p==="inbox"?"💬":p==="reports"?"📊":"☰"}<br/>{labels[p]}</button>)}</nav>
+    <nav className="sen-nav">{((activeBusiness&&activeBusiness.owner_id!==currentUserId)?(["inbox"] as Page[]):(["home","inbox","reports","menu"] as Page[])).map((p)=> <button className={page===p?"on":""} key={p} onClick={()=>go(p)}>{p==="home"?"🏠":p==="inbox"?"💬":p==="reports"?"📊":"☰"}<br/>{labels[p]}</button>)}</nav>
   </div>;
 }
