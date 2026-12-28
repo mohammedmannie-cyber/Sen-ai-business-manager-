@@ -64,6 +64,9 @@ export default function Home() {
   const [replyText,setReplyText] = useState("");
   const [inboxLoading,setInboxLoading] = useState(false);
   const [sendingReply,setSendingReply] = useState(false);
+  const [pendingOrderCount,setPendingOrderCount] = useState(0);
+
+  useEffect(()=>{ if(!activeBusiness){setPendingOrderCount(0);return;} let alive=true; const refresh=async()=>{const {count,error}=await db.from("business_orders").select("id",{count:"exact",head:true}).eq("business_id",activeBusiness.id).eq("status","pending"); if(alive&&!error)setPendingOrderCount(count??0);}; void refresh(); const timer=setInterval(()=>void refresh(),30000); return ()=>{alive=false;clearInterval(timer);};},[db,activeBusiness?.id]);
 
   async function loadBusinesses() {
     const {data:{user},error:authError}=await db.auth.getUser();
@@ -237,7 +240,7 @@ export default function Home() {
       {page==="home"&&<section className="sen-page">
         <div className="sen-card sen-hero"><div className="sen-hero-robot"><img src={ROBOT} alt="SEN AI robot" /></div><div><h1>Welcome back!</h1><p>Your AI Business Manager is here to help your business grow.</p></div></div>
         {!activeBusiness?<div className="sen-card"><h2>Set up your business</h2><p>Add your business details to start using SEN AI.</p><form className="sen-setup" onSubmit={saveBusiness}><input placeholder="Business name" value={businessName} onChange={e=>setBusinessName(e.target.value)} required/><input placeholder="Business type (shop, restaurant…)" value={businessType} onChange={e=>setBusinessType(e.target.value)} required/><input type="url" placeholder="Website URL (optional)" value={website} onChange={e=>setWebsite(e.target.value)}/><button className="sen-primary" disabled={loading}>{loading?"Saving…":"Save business"}</button></form></div>:<><div className="sen-card sen-row"><div><h2>No data yet</h2><small>Customer growth</small></div><button onClick={()=>go("reports")}>View analytics</button></div>
-        <div className="sen-grid"><div className="sen-stat blue">💬 New messages<strong>0</strong></div><div className="sen-stat green">🛒 New orders<strong>0</strong></div><div className="sen-stat orange">📅 Reservations<strong>0</strong></div><div className="sen-stat purple">👥 Customers<strong>0</strong></div></div>
+        <div className="sen-grid"><div className="sen-stat blue">💬 New messages<strong>0</strong></div><button type="button" className="sen-stat green" onClick={()=>go("orders")} style={{textAlign:"left",cursor:"pointer"}} aria-label="Open pending orders">🛒 New orders<strong>{pendingOrderCount}</strong><small>Pending · Tap to review</small></button><div className="sen-stat orange">📅 Reservations<strong>0</strong></div><div className="sen-stat purple">👥 Customers<strong>0</strong></div></div>
         <div className="sen-card"><h2>AI Inbox</h2><p>No data yet</p><button onClick={()=>go("inbox")}>View all</button></div>
         <div className="sen-card"><h2>Business overview</h2><p>Last 30 days: No data yet</p><small>🔵 Visitors 🟢 Orders 🟣 Revenue</small></div>
         <div className="sen-card"><h2>Business tools</h2><div className="sen-grid sen-tools"><button onClick={()=>go("inbox")}>💬<br/>Auto reply</button><button onClick={()=>go("bookings")}>📅<br/>Manage bookings</button><button onClick={()=>go("orders")}>📦<br/>Track orders</button><button onClick={()=>go("connect")}>✉️<br/>Email assistant</button><button onClick={()=>go("reports")}>📊<br/>Sales reports</button></div></div>
