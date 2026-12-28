@@ -106,8 +106,11 @@ export default function Home() {
     const {data,error:queryError}=await scopedQuery.order("created_at",{ascending:true});
     if(queryError){setError(queryError.message);setSessionReady(true);return;}
     const rows=(data??[]) as Business[];
-    rows.sort((a,b)=>Number(memberIds.has(b.id))-Number(memberIds.has(a.id))||Date.parse(a.created_at)-Date.parse(b.created_at));
-    setBusinesses(rows);setActiveBusiness(rows[0]??null);const restreamResult=new URLSearchParams(window.location.search).get("restream");setPage(restreamResult?"settings":"home");if(restreamResult){setMessage(restreamResult==="connected"?"Restream connected successfully.":"Restream connection did not complete. Please try again.");window.history.replaceState({}, "", window.location.pathname);}setWebsite(rows[0]?.website??"");setKnowledge(rows[0]?.knowledge??null);setSessionReady(true);
+    // Show businesses owned by the signed-in user first; keep shared workspaces available after them.
+    rows.sort((a,b)=>Number(b.owner_id===user.id)-Number(a.owner_id===user.id)||Date.parse(a.created_at)-Date.parse(b.created_at));
+    setBusinesses(rows);
+    const ownedBusiness=rows.find(item=>item.owner_id===user.id)??null;
+    setActiveBusiness(ownedBusiness??rows[0]??null);const restreamResult=new URLSearchParams(window.location.search).get("restream");setPage(restreamResult?"settings":"home");if(restreamResult){setMessage(restreamResult==="connected"?"Restream connected successfully.":"Restream connection did not complete. Please try again.");window.history.replaceState({}, "", window.location.pathname);}setWebsite(rows[0]?.website??"");setKnowledge(rows[0]?.knowledge??null);setSessionReady(true);
   }
 
   useEffect(()=> {
