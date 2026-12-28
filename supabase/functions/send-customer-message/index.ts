@@ -21,6 +21,17 @@ function getSecretKey(): string {
   }
   throw new Error("Server database key is unavailable.");
 }
+function getPublicKey(): string {
+  const legacy = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+  if (legacy) return legacy;
+  const raw = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS");
+  if (raw) {
+    const parsed = JSON.parse(raw);
+    const key = parsed.default || Object.values(parsed)[0];
+    if (typeof key === "string") return key;
+  }
+  throw new Error("Supabase publishable key is unavailable.");
+}
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -29,7 +40,7 @@ Deno.serve(async (req: Request) => {
     const authorization = req.headers.get("Authorization") || "";
     if (!authorization.startsWith("Bearer ")) return response({ error: "Please log in again." }, 401);
     const url = Deno.env.get("SUPABASE_URL");
-    const publicKey = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+    const publicKey = getPublicKey();
     if (!url || !publicKey) throw new Error("Supabase authentication configuration is incomplete.");
 
     const userClient = createClient(url, publicKey, {
