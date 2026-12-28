@@ -95,8 +95,17 @@ export default function AgoraCalls({db,businessId,accountCode,userId}:Props) {
       const channelName="senai-"+mode+"-"+crypto.randomUUID().replace(/-/g,"");
       const callerUid=crypto.getRandomValues(new Uint32Array(1))[0]%2_000_000_000+1;
       const [businessAId,businessBId]=[businessId,recipient.id].sort((a,b)=>a.localeCompare(b));
-      const {data:conversation,error:convError}=await db.from("business_network_conversations").insert({business_a_id:businessAId,business_b_id:businessBId,created_by:userId}).select("id").single();
+      // Reuse the unique business-pair conversation if it already exists.
+      // ignoreDuplicates handles concurrent callers without violating pair uniqueness.
+      const {data:createdConversation,error:convError}=await db.from("business_network_conversations").upsert({business_a_id:businessAId,business_b_id:businessBId,created_by:userId},{onConflict:"business_a_id,business_b_id",ignoreDuplicates:true}).select("id").maybeSingle();
       if(convError)throw convError;
+      let conversation=createdConversation;
+      if(!conversation){
+        const {data:existingConversation,error:existingError}=await db.from("business_network_conversations").select("id").eq("business_a_id",businessAId).eq("business_b_id",businessBId).maybeSingle();
+        if(existingError)throw existingError;
+        if(!existingConversation)throw new Error("The existing business connection could not be loaded. Please refresh and try again.");
+        conversation=existingConversation;
+      }
       const {data:newCall,error:callError}=await db.from("business_network_calls").insert({conversation_id:conversation.id,caller_business_id:businessId,callee_business_id:recipient.id,initiated_by:userId,status:"ringing",provider:"agora",channel_name:channelName,caller_uid:callerUid,expires_at:new Date(Date.now()+45_000).toISOString()}).select("*").single();
       if(callError)throw callError;
       setCall(newCall as CallRow);setPhase("ringing");setOpen(true);setStatus("Calling "+recipient.name+"… waiting for acceptance.");
