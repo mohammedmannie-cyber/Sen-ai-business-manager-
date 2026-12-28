@@ -202,7 +202,12 @@ export default function Home() {
       const {data,error:invokeError}=await db.functions.invoke("send-customer-message",{body:{conversationId:selectedConversationId,message:replyText.trim()}});
       if(invokeError){let detail:any=null;try{detail=await invokeError.context?.json?.()}catch{};throw new Error(detail?.error||invokeError.message||"Message could not be sent.");}
       if(data?.error)throw new Error(String(data.error));
-      setReplyText("");await refreshInbox();
+      if(data?.sent!==true||!data?.message?.id){throw new Error("The server did not confirm that your reply was saved. Please try again.");}
+      const savedMessage=data.message as InboxMessage;
+      setInboxMessages(current=>current.some(item=>item.id===savedMessage.id)?current:[...current,savedMessage]);
+      setReplyText("");
+      await loadInboxMessages(selectedConversationId);
+      await refreshInbox();
     }catch(err){setError(err instanceof Error?err.message:"Message could not be sent.");}
     finally{setSendingReply(false);}
   }
