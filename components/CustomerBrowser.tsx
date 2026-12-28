@@ -157,6 +157,19 @@ export default function CustomerBrowser() {
                     <div style={{ padding: 10 }}><b style={{ display: "block" }}>{product.name}</b><small style={{ color: "#667085" }}>{product.description}</small><strong style={{ display: "block", marginTop: 7, color: "#1457e8" }}>{money(product.price, product.currency_code || selected.currency_code)}</strong><div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 9 }}><button type="button" aria-label={"Remove one " + product.name} onClick={() => changeQuantity(product.id, -1)} style={{ border: "1px solid #dbe2ef", borderRadius: 8, padding: "4px 10px", background: "#fff" }}>−</button><b>{cart[product.id] || 0}</b><button type="button" aria-label={"Add one " + product.name} onClick={() => changeQuantity(product.id, 1)} style={{ border: 0, borderRadius: 8, padding: "4px 10px", background: "#1457e8", color: "#fff" }}>+</button></div></div>
                   </article>)}
                 </div>}
+                {cartProducts.length > 0 && <section style={{ marginTop: 16, padding: 14, border: "1px solid #dbe2ef", borderRadius: 14 }}>
+                  <h3 style={{ margin: "0 0 8px" }}>🛒 Your cart ({cartProducts.reduce((n, p) => n + (cart[p.id] || 0), 0)})</h3>
+                  {cartProducts.map(product => <p key={product.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, margin: "6px 0" }}><span>{product.name} × {cart[product.id]}</span><b>{money(Number(product.price) * cart[product.id], product.currency_code || selected.currency_code)}</b></p>)}
+                  <p style={{ display: "flex", justifyContent: "space-between", borderTop: "1px solid #e5eaf2", paddingTop: 10 }}><b>Total</b><strong>{money(cartTotal, selected.currency_code)}</strong></p>
+                  {!checkout ? <button type="button" onClick={() => setCheckout(true)} style={{ width: "100%", border: 0, borderRadius: 11, background: "#1457e8", color: "white", padding: 12, fontWeight: 700 }}>Place order</button> : <form onSubmit={placeOrder} style={{ display: "grid", gap: 9 }}>
+                    <input required maxLength={100} value={customer.name} onChange={e => setCustomer({ ...customer, name: e.target.value })} placeholder="Your full name" aria-label="Your full name" style={{ border: "1px solid #cfd8e6", borderRadius: 10, padding: 11 }} />
+                    <input required maxLength={30} value={customer.phone} onChange={e => setCustomer({ ...customer, phone: e.target.value })} placeholder="Phone number" aria-label="Phone number" style={{ border: "1px solid #cfd8e6", borderRadius: 10, padding: 11 }} />
+                    <input maxLength={300} value={customer.address} onChange={e => setCustomer({ ...customer, address: e.target.value })} placeholder="Delivery address (optional)" aria-label="Delivery address" style={{ border: "1px solid #cfd8e6", borderRadius: 10, padding: 11 }} />
+                    <textarea maxLength={500} value={customer.note} onChange={e => setCustomer({ ...customer, note: e.target.value })} placeholder="Order note (optional)" aria-label="Order note" style={{ border: "1px solid #cfd8e6", borderRadius: 10, padding: 11 }} />
+                    <button disabled={orderBusy} type="submit" style={{ border: 0, borderRadius: 11, background: "#1457e8", color: "white", padding: 12, fontWeight: 700 }}>{orderBusy ? "Submitting…" : "Confirm order"}</button>
+                    <button type="button" onClick={() => setCheckout(false)} style={{ border: "1px solid #dbe2ef", borderRadius: 11, background: "#fff", padding: 10 }}>Back to cart</button>
+                  </form>}
+                </section>}
               </>
             ) : (
               <>
