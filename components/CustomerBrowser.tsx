@@ -42,6 +42,12 @@ export default function CustomerBrowser() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [searched, setSearched] = useState(false);
+  const [cart, setCart] = useState<Record<string, number>>({});
+  const [checkout, setCheckout] = useState(false);
+  const [customer, setCustomer] = useState({ name: "", phone: "", address: "", note: "" });
+  const [orderBusy, setOrderBusy] = useState(false);
+  const [orderMessage, setOrderMessage] = useState("");
+
 
   async function search(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -83,6 +89,32 @@ export default function CustomerBrowser() {
     }
   }
 
+  const cartProducts = selected?.products.filter(product => (cart[product.id] || 0) > 0) ?? [];
+  const cartTotal = cartProducts.reduce((sum, product) => sum + Number(product.price) * (cart[product.id] || 0), 0);
+  const changeQuantity = (productId: string, delta: number) => setCart(current => {
+    const next = Math.max(0, Math.min(99, (current[productId] || 0) + delta));
+    const updated = { ...current };
+    if (next === 0) delete updated[productId]; else updated[productId] = next;
+    return updated;
+  });
+  async function placeOrder(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selected || !cartProducts.length) return;
+    setOrderBusy(true); setOrderMessage(""); setError("");
+    try {
+      const { data, error: orderError } = await db.functions.invoke("customer-shop-order", {
+        body: { business_id: selected.business_id, customer_name: customer.name.trim(), customer_phone: customer.phone.trim(), delivery_address: customer.address.trim(), customer_note: customer.note.trim(), items: cartProducts.map(product => ({ product_id: product.id, quantity: cart[product.id] })) }
+      });
+      if (orderError) {
+        let detail: any = null; try { detail = await orderError.context?.json?.(); } catch {}
+        throw new Error(detail?.error || orderError.message || "Order could not be submitted.");
+      }
+      setOrderMessage("Order placed successfully! Order reference: " + String(data?.order_id || ""));
+      setCart({}); setCheckout(false); setCustomer({ name: "", phone: "", address: "", note: "" });
+    } catch (err) { setError(err instanceof Error ? err.message : "Order could not be submitted."); }
+    finally { setOrderBusy(false); }
+  }
+
   const close = () => {
     setOpen(false);
     setSelected(null);
@@ -117,10 +149,12 @@ export default function CustomerBrowser() {
                 {selected.address && <p style={{ margin: "6px 0", fontSize: 14 }}>📍 {selected.address}</p>}
                 {selected.phone && <p style={{ margin: "6px 0", fontSize: 14 }}>☎ {selected.phone}</p>}
                 <h3 style={{ margin: "18px 0 10px" }}>Products</h3>
+                {orderMessage && <p role="status" style={{ padding: 12, borderRadius: 12, background: "#ecfdf3", color: "#027a48" }}>{orderMessage}</p>}
+                {error && <p role="alert" style={{ color: "#b42318", fontSize: 13 }}>{error}</p>}
                 {selected.products.length === 0 ? <p style={{ color: "#667085" }}>This shop has not added available products yet.</p> : <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 10 }}>
                   {selected.products.map(product => <article key={product.id} style={{ border: "1px solid #e5eaf2", borderRadius: 12, overflow: "hidden" }}>
                     {product.image_url ? <img src={product.image_url} alt={product.name} style={{ width: "100%", height: 112, objectFit: "cover" }} /> : <div style={{ height: 70, background: "#f1f5f9", display: "grid", placeItems: "center", fontSize: 26 }}>🛍️</div>}
-                    <div style={{ padding: 10 }}><b style={{ display: "block" }}>{product.name}</b><small style={{ color: "#667085" }}>{product.description}</small><strong style={{ display: "block", marginTop: 7, color: "#1457e8" }}>{money(product.price, product.currency_code || selected.currency_code)}</strong></div>
+                    <div style={{ padding: 10 }}><b style={{ display: "block" }}>{product.name}</b><small style={{ color: "#667085" }}>{product.description}</small><strong style={{ display: "block", marginTop: 7, color: "#1457e8" }}>{money(product.price, product.currency_code || selected.currency_code)}</strong><div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 9 }}><button type="button" aria-label={"Remove one " + product.name} onClick={() => changeQuantity(product.id, -1)} style={{ border: "1px solid #dbe2ef", borderRadius: 8, padding: "4px 10px", background: "#fff" }}>−</button><b>{cart[product.id] || 0}</b><button type="button" aria-label={"Add one " + product.name} onClick={() => changeQuantity(product.id, 1)} style={{ border: 0, borderRadius: 8, padding: "4px 10px", background: "#1457e8", color: "#fff" }}>+</button></div></div>
                   </article>)}
                 </div>}
               </>
