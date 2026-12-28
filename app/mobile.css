@@ -42,3 +42,34 @@
   .sen-inbox-list{border-right:0!important;border-bottom:1px solid #e5e7eb;max-height:210px!important;padding:8px!important}
   .sen-inbox-chat{min-height:390px}
 }
+
+
+/* WhatsApp-inspired Unit Box chat layout */
+.sen-chat-list-heading{display:flex;align-items:center;justify-content:space-between;padding:4px 4px 10px;color:#172033}
+.sen-chat-list-heading b{font-size:19px}
+.sen-chat-list-heading small{font-size:11px;color:#64748b}
+.sen-chat-search{width:100%;padding:11px 13px;margin:0 0 10px;border:0;border-radius:10px;background:#edf2f5;color:#172033;font-size:14px;outline:none}
+.sen-inbox-list>button{display:flex!important;align-items:center;gap:10px;min-height:68px;margin:0!important;padding:10px!important;border:0!important;border-bottom:1px solid #e8edf0!important;border-radius:0!important;background:#fff!important;color:#172033!important}
+.sen-inbox-list>button[style*="37eb"]{background:#eaf2ff!important}
+.sen-inbox-list>button b{font-size:14px}
+.sen-inbox-list>button small{font-size:11px;line-height:1.4;color:#64748b}
+.sen-chat-topbar{display:flex;align-items:center;gap:10px;padding:2px 0 12px;border-bottom:1px solid #e2e8f0}
+.sen-chat-back{display:none}
+.sen-chat-avatar{width:40px;height:40px;flex:0 0 40px;border-radius:50%;display:grid;place-items:center;background:#dce9e5;color:#24574c;font-weight:800}
+.sen-chat-person{display:grid;gap:3px;min-width:0}
+.sen-chat-person b{font-size:14px;color:#172033}
+.sen-chat-person small{font-size:11px;color:#64748b}
+.sen-chat-messages{background-color:#efeae2!important;background-image:radial-gradient(rgba(110,100,80,.08) .7px,transparent .7px)!important;background-size:18px 18px!important}
+.sen-chat-composer textarea{min-height:48px!important;max-height:120px;resize:none!important;border-radius:22px!important;padding:12px 15px!important}
+.sen-chat-composer .sen-primary{min-height:44px;border-radius:22px!important}
+@media(max-width:600px){
+  .sen-inbox-layout{display:block!important;min-height:0!important;height:auto}
+  .sen-inbox-list{display:block!important;max-height:none!important;height:auto;min-height:300px;border:0!important;padding:10px!important}
+  .sen-inbox-chat{display:none!important;min-height:65vh;padding:12px!important}
+  .sen-inbox-layout.sen-mobile-chat-open .sen-inbox-list{display:none!important}
+  .sen-inbox-layout.sen-mobile-chat-open .sen-inbox-chat{display:flex!important;flex-direction:column;min-height:65vh}
+  .sen-chat-back{display:grid!important;place-items:center;width:34px;height:34px;padding:0!important;border-radius:50%!important;background:#edf2f5!important;color:#172033!important;font-size:22px!important}
+  .sen-chat-messages{flex:1;min-height:42vh!important;max-height:none!important;margin:10px 0!important}
+  .sen-chat-composer{position:sticky;bottom:0;background:#f7f8fa;padding:5px 0;align-items:center!important}
+  .sen-chat-composer textarea{min-height:44px!important}
+}
