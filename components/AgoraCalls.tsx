@@ -9,7 +9,7 @@ type CallRow = {
   caller_business_id: string;
   callee_business_id: string;
   initiated_by: string;
-  status: "ringing" | "accepted" | "declined" | "cancelled";
+  status: "ringing" | "accepted" | "declined" | "cancelled" | "ended" | "missed";
   channel_name: string;
   caller_uid: number;
   callee_uid: number | null;
@@ -26,6 +26,7 @@ export default function AgoraCalls({db,businessId,accountCode,userId}:Props) {
   const [call,setCall]=useState<CallRow|null>(null);
   const [phase,setPhase]=useState<"idle"|"ringing"|"incoming"|"connecting"|"active">("idle");
   const [status,setStatus]=useState("");
+  const [callHistory,setCallHistory]=useState<Array<CallRow & {otherName:string;otherCode:string}>>([]);
   const [muted,setMuted]=useState(false);
   const [cameraOff,setCameraOff]=useState(false);
   const clientRef=useRef<AgoraClient|null>(null);
@@ -64,6 +65,18 @@ export default function AgoraCalls({db,businessId,accountCode,userId}:Props) {
     }catch(err){await cleanupMedia();if(mounted.current){setPhase("idle");setStatus(err instanceof Error?err.message:"Could not connect the call.");}}
   },[db,cleanupMedia]);
 
+  const refreshHistory=useCallback(async()=>{
+    const {data,error}=await db.from("business_network_calls").select("*").or("caller_business_id.eq."+businessId+",callee_business_id.eq."+businessId).order("created_at",{ascending:false}).limit(15);
+    if(error||!data)return;
+    const stale=(data as CallRow[]).filter(row=>row.status==="ringing"&&row.callee_business_id===businessId&&new Date(row.expires_at).getTime()<Date.now());
+    for(const row of stale){await db.from("business_network_calls").update({status:"missed"}).eq("id",row.id).eq("status","ringing");}
+    const rows=(data as CallRow[]).map(row=>({...row,status:stale.some(x=>x.id===row.id)?"missed":row.status}));
+    const otherIds=[...new Set(rows.map(row=>row.caller_business_id===businessId?row.callee_business_id:row.caller_business_id))];
+    const {data:businesses}=await db.from("businesses").select("id,name,account_code").in("id",otherIds);
+    const lookup=new Map((businesses??[]).map((b:any)=>[b.id,b]));
+    setCallHistory(rows.map(row=>{const other=lookup.get(row.caller_business_id===businessId?row.callee_business_id:row.caller_business_id) as any;return {...row,otherName:other?.name??"Business",otherCode:other?.account_code??""};}));
+  },[db,businessId]);
+
   const refreshCall=useCallback(async(id:string)=>{
     const {data,error}=await db.from("business_network_calls").select("*").eq("id",id).maybeSingle();
     if(!error&&data&&mounted.current){setCall(data as CallRow);if(data.status==="accepted"&&phase!=="active"&&phase!=="connecting")void joinCall(data as CallRow,kind);else if(data.status==="declined"||data.status==="cancelled"){setPhase("idle");setStatus(data.status==="declined"?"The call was declined.":"The call was cancelled.");setCall(null);}}
@@ -80,13 +93,15 @@ export default function AgoraCalls({db,businessId,accountCode,userId}:Props) {
         const row=payload.new as CallRow;if(call?.id===row.id){setCall(row);if(row.status==="accepted")void joinCall(row,kind);if(row.status==="declined"||row.status==="cancelled"){setPhase("idle");setStatus(row.status==="declined"?"Call declined.":"Call cancelled.");void cleanupMedia();}}
       });
     void channel.subscribe();
+    void refreshHistory();
+    const historyTimer=window.setInterval(()=>void refreshHistory(),10000);
     const timer=window.setInterval(()=>{if(call&&(phase==="ringing"||phase==="incoming"))void refreshCall(call.id);},2500);
-    return()=>{mounted.current=false;window.clearInterval(timer);void db.removeChannel(channel);void cleanupMedia();};
-  },[db,businessId,call?.id,phase,kind,joinCall,refreshCall,cleanupMedia]);
+    return()=>{mounted.current=false;window.clearInterval(timer);window.clearInterval(historyTimer);void db.removeChannel(channel);void cleanupMedia();};
+  },[db,businessId,call?.id,phase,kind,joinCall,refreshCall,refreshHistory,cleanupMedia]);
 
-  async function startCall(mode:"audio"|"video"){
+  async function startCall(mode:"audio"|"video",overrideCode?:string){
     setKind(mode);setStatus("Looking up business account code…");
-    const code=targetCode.trim().toUpperCase();
+    const code=(overrideCode??targetCode).trim().toUpperCase();
     if(!code||code===accountCode){setStatus("Enter another business’s account code.");return;}
     const {data:recipient,error:lookupError}=await db.from("businesses").select("id,name,account_code").eq("account_code",code).maybeSingle();
     if(lookupError||!recipient){setStatus(lookupError?.message||"No business was found for that account code.");return;}
@@ -108,7 +123,7 @@ export default function AgoraCalls({db,businessId,accountCode,userId}:Props) {
       }
       const {data:newCall,error:callError}=await db.from("business_network_calls").insert({conversation_id:conversation.id,caller_business_id:businessId,callee_business_id:recipient.id,initiated_by:userId,status:"ringing",provider:"agora",channel_name:channelName,caller_uid:callerUid,expires_at:new Date(Date.now()+45_000).toISOString()}).select("*").single();
       if(callError)throw callError;
-      setCall(newCall as CallRow);setPhase("ringing");setOpen(true);setStatus("Calling "+recipient.name+"… waiting for acceptance.");
+      setCall(newCall as CallRow);setPhase("ringing");setOpen(true);setStatus("Calling "+recipient.name+"… waiting for acceptance.");void refreshHistory();
     }catch(err){const detail=err as {message?:string;details?:string;hint?:string;code?:string};const reason=[detail?.message,detail?.details,detail?.hint,detail?.code?`Code: ${detail.code}`:""].filter(Boolean).join(" · ");setStatus(reason||"Could not start the call. Please check that your account is a member of the calling business.");}
   }
 
@@ -120,17 +135,18 @@ export default function AgoraCalls({db,businessId,accountCode,userId}:Props) {
   }
   async function declineCall(){
     if(!call)return;const {error}=await db.from("business_network_calls").update({status:"declined"}).eq("id",call.id).eq("status","ringing");
-    if(error){setStatus(error.message);return;}setCall(null);setPhase("idle");setStatus("Call declined.");
+    if(error){setStatus(error.message);return;}setCall(null);setPhase("idle");setStatus("Call declined.");void refreshHistory();
   }
   async function endCall(){
     if(call&&phase==="ringing"){const {error}=await db.from("business_network_calls").update({status:"cancelled"}).eq("id",call.id).eq("status","ringing");if(error)setStatus(error.message);}
-    await cleanupMedia();setPhase("idle");setCall(null);setStatus("Call ended.");setMuted(false);setCameraOff(false);
+    await cleanupMedia();setPhase("idle");setCall(null);setStatus("Call ended.");setMuted(false);setCameraOff(false);void refreshHistory();
   }
   async function toggleMute(){const next=!muted;const audio=tracksRef.current.find((track:any)=>track.trackMediaType==="audio"||track.getTrackId?.());if(audio)await audio.setEnabled(!next);setMuted(next);}
   async function toggleCamera(){const next=!cameraOff;const video=tracksRef.current.find((track:any)=>track.trackMediaType==="video");if(video)await video.setEnabled(!next);setCameraOff(next);}
 
   return <><button type="button" onClick={()=>{setKind("video");setOpen(true);}} aria-label="Video call" title="Video call" style={{border:0,borderRadius:"50%",width:34,height:34,padding:0,display:"grid",placeItems:"center",background:"#1457e8",color:"#fff",fontSize:16}}>🎥</button><button type="button" onClick={()=>{setKind("audio");setOpen(true);}} aria-label="Voice call" title="Voice call" style={{border:0,borderRadius:"50%",width:34,height:34,padding:0,display:"grid",placeItems:"center",background:"#1457e8",color:"#fff",fontSize:16}}>📞</button>
   {open&&<div role="dialog" aria-modal="true" aria-label="SEN AI account-code call" style={{position:"fixed",zIndex:1000,inset:0,background:"rgba(9,18,38,.55)",display:"grid",placeItems:"center",padding:16}}><div style={{width:"min(440px,100%)",maxHeight:"90vh",overflowY:"auto",background:"#fff",color:"#172033",borderRadius:18,padding:18,boxShadow:"0 18px 60px rgba(0,0,0,.25)"}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><h3 style={{margin:0}}>SEN AI {kind==="video"?"Video":"Voice"} Call</h3><button onClick={()=>setOpen(false)} aria-label="Close call window" style={{border:0,background:"transparent",fontSize:24}}>×</button></div>
+  {phase==="idle"&&callHistory.length>0&&<section style={{margin:"12px 0",padding:12,background:"#f8fafc",border:"1px solid #e2e8f0",borderRadius:12}}><h4 style={{margin:"0 0 8px"}}>Recent calls</h4>{callHistory.map(row=><div key={row.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,padding:"8px 0",borderBottom:"1px solid #e2e8f0"}}><div style={{minWidth:0}}><b>{row.otherName}</b><div style={{fontSize:12,color:row.status==="missed"?"#b91c1c":"#64748b"}}>{row.status==="missed"?"Missed call":row.status==="declined"?"Declined":row.status==="accepted"||row.status==="ended"?"Call completed":row.status==="cancelled"?"Cancelled":"Calling"} · {new Date(row.created_at).toLocaleString()}</div></div>{row.otherCode&&<button onClick={()=>{const mode=row.channel_name.includes("-video-")?"video":"audio";setKind(mode);void startCall(mode,row.otherCode);}} style={{...controlStyle,background:"#1457e8",color:"#fff",whiteSpace:"nowrap"}}>Call back</button>}</div>)}</section>}
   {phase==="active"?<><p style={{color:"#15803d",fontWeight:700}}>● Connected</p>{kind==="video"&&<div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}><div ref={localVideoRef} style={{minHeight:160,background:"#111827",borderRadius:12,overflow:"hidden"}}/><div ref={remoteVideoRef} style={{minHeight:160,background:"#111827",borderRadius:12,overflow:"hidden"}}/></div>}<p>{status}</p><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button onClick={()=>void toggleMute()} style={controlStyle}>{muted?"Unmute mic":"Mute mic"}</button>{kind==="video"&&<button onClick={()=>void toggleCamera()} style={controlStyle}>{cameraOff?"Turn camera on":"Turn camera off"}</button>}<button onClick={()=>void endCall()} style={{...controlStyle,background:"#b91c1c",color:"#fff"}}>Hang up</button></div></>:phase==="incoming"?<><p>{status}</p><div style={{display:"flex",gap:8}}><button onClick={()=>void acceptCall()} style={{...controlStyle,background:"#15803d",color:"#fff"}}>Accept</button><button onClick={()=>void declineCall()} style={{...controlStyle,background:"#b91c1c",color:"#fff"}}>Decline</button></div></>:<><p style={{color:"#64748b"}}>Call a business using its SEN AI account code. Personal phone numbers are not used.</p><label htmlFor="sen-ai-call-code" style={{fontWeight:700}}>Business account code</label><input id="sen-ai-call-code" value={targetCode} onChange={e=>setTargetCode(e.target.value.toUpperCase())} placeholder="Enter account code" autoCapitalize="characters" style={{width:"100%",boxSizing:"border-box",padding:12,border:"1px solid #cbd5e1",borderRadius:10,margin:"8px 0 12px",fontSize:16}}/><div style={{display:"flex",gap:8}}><button onClick={()=>void startCall("video")} style={{...controlStyle,background:"#1457e8",color:"#fff",flex:1}}>Start video</button><button onClick={()=>void startCall("audio")} style={{...controlStyle,background:"#1457e8",color:"#fff",flex:1}}>Start voice</button></div>{phase==="ringing"&&<button onClick={()=>void endCall()} style={{...controlStyle,background:"#b91c1c",color:"#fff",marginTop:8}}>Cancel call</button>}</>}
   {status&&<p role="status" style={{fontSize:13,color:"#475569",overflowWrap:"anywhere"}}>{status}</p>}</div></div>}</>;
 }
