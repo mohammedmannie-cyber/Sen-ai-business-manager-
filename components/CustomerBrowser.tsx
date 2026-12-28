@@ -50,8 +50,9 @@ function ProductTile({ product, currency, quantity, onChangeQuantity }: { produc
   </article>;
 }
 
-export default function CustomerBrowser() {
+export default function CustomerBrowser({ launchSignal = 0 }: { launchSignal?: number }) {
   const [db] = useState(() => createClient());
+  useEffect(() => { if (launchSignal > 0) setOpen(true); }, [launchSignal]);
   const [open, setOpen] = useState(false);
   const [term, setTerm] = useState("");
   const [shops, setShops] = useState<Shop[]>([]);
