@@ -26,7 +26,7 @@ export default function StoreManager({ businessId }: { businessId: string }) {
     setPhoto(b.data?.profile_image_url || "");
   }
   useEffect(() => { void load(); }, [businessId]);
-  async function saveProfile(e: FormEvent) {
+  async function uploadImage(file: File, purpose: "shop" | "product") {\n    setBusy(true); setNotice(""); setError("");\n    try {\n      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) throw new Error("Choose a JPG, PNG, or WEBP image.");\n      if (file.size > 5 * 1024 * 1024) throw new Error("Image must be 5 MB or smaller.");\n      const ext = file.type === "image/jpeg" ? "jpg" : file.type === "image/png" ? "png" : "webp";\n      const path = `${businessId}/${purpose}-${crypto.randomUUID()}.${ext}`;\n      const { error: uploadError } = await db.storage.from("sen-ai-shop-images").upload(path, file, { contentType: file.type, cacheControl: "3600" });\n      if (uploadError) throw uploadError;\n      const { data } = db.storage.from("sen-ai-shop-images").getPublicUrl(path);\n      if (purpose === "shop") setPhoto(data.publicUrl); else setDraft(current => ({ ...current, image_url: data.publicUrl }));\n      setNotice(purpose === "shop" ? "Shop image uploaded. Save the profile to apply it." : "Product image uploaded. Add the product to save it.");\n    } catch (e) { setError(e instanceof Error ? e.message : "Image upload failed."); }\n    finally { setBusy(false); }\n  }\n  async function saveProfile(e: FormEvent) {
     e.preventDefault(); setBusy(true); setNotice(""); setError("");
     try {
       const { error: profileError } = await db.from("business_profiles").upsert({ business_id: businessId, store_description: profile.store_description, address: profile.address, city: profile.city, phone: profile.phone, currency_code: profile.currency_code.toUpperCase(), store_enabled: profile.store_enabled }, { onConflict: "business_id" });
@@ -62,7 +62,7 @@ export default function StoreManager({ businessId }: { businessId: string }) {
     <h2>Shop profile & products</h2><p>Manage the public shop profile and the products customers can find in Browse shops.</p>
     <form onSubmit={saveProfile} style={{ display: "grid", gap: 10 }}>
       <label>Shop description<textarea value={profile.store_description || ""} onChange={e => setProfile({ ...profile, store_description: e.target.value })} maxLength={1200} placeholder="Describe your shop" /></label>
-      <label>Shop photo URL<input type="url" value={photo} onChange={e => setPhoto(e.target.value)} placeholder="https://…" /></label>
+      <label>Upload shop profile image (JPG, PNG, WEBP · max 5 MB)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => { const file = e.target.files?.[0]; if (file) void uploadImage(file, "shop"); }} /></label>{photo && <img src={photo} alt="Shop profile preview" style={{ width: 96, height: 96, objectFit: "cover", borderRadius: 12 }} />}
       <label>Address<input value={profile.address || ""} onChange={e => setProfile({ ...profile, address: e.target.value })} maxLength={300} /></label>
       <label>City<input value={profile.city || ""} onChange={e => setProfile({ ...profile, city: e.target.value })} maxLength={100} /></label>
       <label>Phone<input value={profile.phone || ""} onChange={e => setProfile({ ...profile, phone: e.target.value })} maxLength={30} /></label>
@@ -76,7 +76,7 @@ export default function StoreManager({ businessId }: { businessId: string }) {
       <textarea maxLength={1000} placeholder="Product description" value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })}/>
       <input required type="number" min="0" step="0.01" placeholder="Price" value={draft.price} onChange={e => setDraft({ ...draft, price: e.target.value })}/>
       <input required maxLength={3} minLength={3} placeholder="Currency (XOF)" value={draft.currency_code} onChange={e => setDraft({ ...draft, currency_code: e.target.value.toUpperCase() })}/>
-      <input type="url" placeholder="Product photo URL (optional)" value={draft.image_url} onChange={e => setDraft({ ...draft, image_url: e.target.value })}/>
+      <label>Upload product image (optional · JPG, PNG, WEBP · max 5 MB)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => { const file = e.target.files?.[0]; if (file) void uploadImage(file, "product"); }}/></label>{draft.image_url && <img src={draft.image_url} alt="Product image preview" style={{ width: 96, height: 96, objectFit: "cover", borderRadius: 12 }}/>}
       <button className="sen-primary" disabled={busy}>{busy ? "Saving…" : "Add product"}</button>
     </form>
     <hr/><h3>Your products ({products.length})</h3>
