@@ -61,9 +61,17 @@ Deno.serve(async (req: Request) => {
     const admin = createClient(url, getSecretKey(), { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: conversation, error: conversationError } = await admin.from("business_conversations")
       .select("id,owner_id,business_id,channel,status")
-      .eq("id", conversationId).eq("owner_id", authData.user.id).maybeSingle();
+      .eq("id", conversationId).maybeSingle();
     if (conversationError) throw conversationError;
     if (!conversation) return response({ error: "Conversation not found." }, 404);
+
+    // Allow the business owner and authorized inbox members to reply to account-code chats.
+    const isOwner = conversation.owner_id === authData.user.id;
+    const { data: membership, error: membershipError } = await admin.from("business_inbox_members")
+      .select("role").eq("business_id", conversation.business_id).eq("user_id", authData.user.id).maybeSingle();
+    if (membershipError) throw membershipError;
+    if (!isOwner && !membership) return response({ error: "You do not have permission to reply to this business conversation." }, 403);
+
     if (conversation.channel !== "website") {
       return response({ error: "Only SEN AI account-code chats are available. External platform messaging is disabled." }, 409);
     }
@@ -81,7 +89,7 @@ Deno.serve(async (req: Request) => {
       last_message: message,
       last_message_at: now,
       updated_at: now,
-    }).eq("id", conversation.id).eq("owner_id", authData.user.id);
+    }).eq("id", conversation.id).eq("owner_id", conversation.owner_id);
     if (updateError) throw updateError;
     return response({ sent: true, message: saved });
   } catch (error) {
