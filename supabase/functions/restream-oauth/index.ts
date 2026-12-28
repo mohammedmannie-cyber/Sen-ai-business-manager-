@@ -182,10 +182,10 @@ Deno.serve(async (req: Request) => {
       return json({ authorizeUrl: authorize.toString() });
     }
 
-    if (body.action === "channels") {
+    if (body.action === "channels" || body.action === "saveSelection") {
       const { data, error } = await admin.from("restream_connections").select("*").eq("business_id", businessId).eq("owner_id", user.id).maybeSingle();
       if (error) throw error;
-      if (!data) return json({ connected: false, channels: [] });
+      if (!data) return json({ connected: false, channels: [], selectedChannelIds: [] });
       const current = await refreshIfNeeded(admin, data as Record<string, unknown>);
       const response = await fetch("https://api.restream.io/v2/user/channels", {
         headers: { Authorization: `Bearer ${String(current.access_token)}`, Accept: "application/json" },
@@ -206,7 +206,28 @@ Deno.serve(async (req: Request) => {
           active: channel.active !== false,
         };
       }).filter((channel) => channel.id);
-      return json({ connected: true, channels });
+      if (body.action === "saveSelection") {
+        const requested = Array.isArray((body as Record<string, unknown>).channelIds)
+          ? ((body as Record<string, unknown>).channelIds as unknown[]).map(String)
+          : [];
+        const allowed = new Set(channels.map((channel) => channel.id));
+        const selected = [...new Set(requested)].filter((id) => allowed.has(id));
+        if (selected.length !== requested.length || selected.length === 0) {
+          return json({ error: "Select at least one currently connected platform." }, 400);
+        }
+        const { error: saveError } = await admin.from("business_restream_selections").upsert({
+          business_id: businessId,
+          owner_id: user.id,
+          channel_ids: selected,
+          updated_at: new Date().toISOString(),
+        }, { onConflict: "business_id" });
+        if (saveError) throw saveError;
+        return json({ saved: true, selectedChannelIds: selected });
+      }
+      const { data: selection, error: selectionError } = await admin.from("business_restream_selections")
+        .select("channel_ids").eq("business_id", businessId).eq("owner_id", user.id).maybeSingle();
+      if (selectionError) throw selectionError;
+      return json({ connected: true, channels, selectedChannelIds: selection?.channel_ids ?? [] });
     }
 
     if (body.action === "status") {
