@@ -14,6 +14,7 @@ type CallRow = {
   caller_uid: number;
   callee_uid: number | null;
   expires_at: string;
+  created_at: string;
 };
 type Props = { db: SupabaseClient; businessId: string; accountCode: string; userId: string };
 type AgoraClient = { join: (appId:string, channel:string, token:string|null, uid:number)=>Promise<void>; leave:()=>Promise<void>; publish:(tracks:any[])=>Promise<void>; subscribe:(user:any, mediaType:"audio"|"video")=>Promise<void>; on:(event:string,cb:(...args:any[])=>void)=>void; off:(event:string,cb:(...args:any[])=>void)=>void };
@@ -139,7 +140,8 @@ export default function AgoraCalls({db,businessId,accountCode,userId}:Props) {
   }
   async function endCall(){
     if(call&&phase==="ringing"){const {error}=await db.from("business_network_calls").update({status:"cancelled"}).eq("id",call.id).eq("status","ringing");if(error)setStatus(error.message);}
-    await cleanupMedia();setPhase("idle");setCall(null);setStatus("Call ended.");setMuted(false);setCameraOff(false);void refreshHistory();
+    else if(call&&phase==="active"){const {error}=await db.from("business_network_calls").update({status:"ended"}).eq("id",call.id).eq("status","accepted");if(error)setStatus(error.message);}
+    await cleanupMedia();setPhase("idle");setCall(null);setStatus("");setMuted(false);setCameraOff(false);setOpen(false);void refreshHistory();
   }
   async function toggleMute(){const next=!muted;const audio=tracksRef.current.find((track:any)=>track.trackMediaType==="audio"||track.getTrackId?.());if(audio)await audio.setEnabled(!next);setMuted(next);}
   async function toggleCamera(){const next=!cameraOff;const video=tracksRef.current.find((track:any)=>track.trackMediaType==="video");if(video)await video.setEnabled(!next);setCameraOff(next);}
