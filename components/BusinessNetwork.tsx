@@ -140,7 +140,6 @@ export default function BusinessNetwork({ activeBusiness, businesses }: { active
       if (insertError) throw insertError;
       setDraft("");
       await loadMessages(selected.id);
-      await db.from("business_network_conversations").update({ last_message_at: new Date().toISOString() }).eq("id", selected.id);
     } catch (err) { setError(err instanceof Error ? err.message : "Message could not be sent."); }
     finally { setBusy(false); }
   }
