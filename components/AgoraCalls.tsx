@@ -100,7 +100,7 @@ export default function AgoraCalls({db,businessId,accountCode,userId}:Props) {
       const {data:newCall,error:callError}=await db.from("business_network_calls").insert({conversation_id:conversation.id,caller_business_id:businessId,callee_business_id:recipient.id,initiated_by:userId,status:"ringing",provider:"agora",channel_name:channelName,caller_uid:callerUid,expires_at:new Date(Date.now()+45_000).toISOString()}).select("*").single();
       if(callError)throw callError;
       setCall(newCall as CallRow);setPhase("ringing");setOpen(true);setStatus("Calling "+recipient.name+"… waiting for acceptance.");
-    }catch(err){setStatus(err instanceof Error?err.message:"Could not start the call. Confirm the businesses are connected and your account has permission.");}
+    }catch(err){const detail=err as {message?:string;details?:string;hint?:string;code?:string};const reason=[detail?.message,detail?.details,detail?.hint,detail?.code?`Code: ${detail.code}`:""].filter(Boolean).join(" · ");setStatus(reason||"Could not start the call. Please check that your account is a member of the calling business.");}
   }
 
   async function acceptCall(){
