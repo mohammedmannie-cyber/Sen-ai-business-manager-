@@ -79,7 +79,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: saved, error: saveError } = await admin.from("business_messages").insert({
       conversation_id: conversation.id,
-      owner_id: authData.user.id,
+      owner_id: conversation.owner_id,
       sender: "owner",
       content: message,
     }).select("id,sender,content,created_at,attachments,is_important").single();
