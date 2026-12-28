@@ -9,7 +9,7 @@ export default function StoreManager({ businessId }: { businessId: string }) {
   const [profile, setProfile] = useState<Profile>({ store_description: "", address: "", city: "", phone: "", currency_code: "XOF", store_enabled: true });
   const [photo, setPhoto] = useState("");
   const [products, setProducts] = useState<Product[]>([]);
-  const [draft, setDraft] = useState({ name: "", description: "", price: "", currency_code: "XOF", image_url: "" });
+  const [draft, setDraft] = useState({ name: "", description: "", price: "", currency_code: "XOF", image_url: "", image_urls: [] as string[] });
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -57,7 +57,7 @@ export default function StoreManager({ businessId }: { businessId: string }) {
     try {
       const price = Number(draft.price);
       if (!draft.name.trim() || !Number.isFinite(price) || price < 0) throw new Error("Enter a product name and a valid price.");
-      const { error: insertError } = await db.from("business_products").insert({ business_id: businessId, name: draft.name.trim(), description: draft.description.trim(), price, currency_code: draft.currency_code.toUpperCase(), image_url: draft.image_url.trim() || null, is_active: true });
+      const { error: insertError } = await db.from("business_products").insert({ business_id: businessId, name: draft.name.trim(), description: draft.description.trim(), price, currency_code: draft.currency_code.toUpperCase(), image_url: draft.image_url.trim() || null, image_urls: draft.image_urls, is_active: true });
       if (insertError) throw insertError;
       setDraft({ name: "", description: "", price: "", currency_code: profile.currency_code || "XOF", image_url: "", image_urls: [] });
       await load(); setNotice("Product added to your shop.");
