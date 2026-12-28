@@ -74,7 +74,7 @@ export default function AgoraCalls({db,businessId,accountCode,userId}:Props) {
     if(!businessId)return;
     const channel=db.channel("sen-ai-call-invitations-"+businessId)
       .on("postgres_changes",{event:"INSERT",schema:"public",table:"business_network_calls",filter:"callee_business_id=eq."+businessId},(payload:any)=>{
-        const row=payload.new as CallRow;if(row.status==="ringing"&&mounted.current){setCall(row);setPhase("incoming");setKind("audio");setOpen(true);setStatus("Incoming call invitation. Accept to connect.");}
+        const row=payload.new as CallRow;if(row.status==="ringing"&&mounted.current){setCall(row);setPhase("incoming");setKind(row.channel_name.includes("-video-")?"video":"audio");setOpen(true);setStatus("Incoming call invitation. Accept to connect.");}
       })
       .on("postgres_changes",{event:"UPDATE",schema:"public",table:"business_network_calls",filter:"caller_business_id=eq."+businessId},(payload:any)=>{
         const row=payload.new as CallRow;if(call?.id===row.id){setCall(row);if(row.status==="accepted")void joinCall(row,kind);if(row.status==="declined"||row.status==="cancelled"){setPhase("idle");setStatus(row.status==="declined"?"Call declined.":"Call cancelled.");void cleanupMedia();}}
@@ -92,7 +92,7 @@ export default function AgoraCalls({db,businessId,accountCode,userId}:Props) {
     if(lookupError||!recipient){setStatus(lookupError?.message||"No business was found for that account code.");return;}
     if(recipient.id===businessId){setStatus("You cannot call your own business.");return;}
     try{
-      const channelName="senai-"+crypto.randomUUID().replace(/-/g,"");
+      const channelName="senai-"+mode+"-"+crypto.randomUUID().replace(/-/g,"");
       const callerUid=crypto.getRandomValues(new Uint32Array(1))[0]%2_000_000_000+1;
       const {data:conversation,error:convError}=await db.from("business_network_conversations").insert({business_a_id:businessId,business_b_id:recipient.id,created_by:userId}).select("id").single();
       if(convError)throw convError;
