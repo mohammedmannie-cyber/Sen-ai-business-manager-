@@ -250,7 +250,7 @@ export default function CustomerBrowser() {
         <div role="dialog" aria-modal="true" aria-label="Customer shop browser" style={{ position: "fixed", inset: 0, zIndex: 1300, background: "rgba(10,18,40,.42)", display: "flex", justifyContent: "flex-end", alignItems: "flex-end", padding: 14 }}>
           <section style={{ width: "min(440px, 100%)", maxHeight: "min(82vh, 760px)", overflow: "auto", background: "#fff", color: "#101828", borderRadius: 20, boxShadow: "0 18px 60px rgba(0,0,0,.24)", padding: 18 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 14 }}>
-              <div><small style={{ color: "#526079", fontWeight: 700, letterSpacing: ".06em" }}>SEN AI CUSTOMER BROWSER</small><h2 style={{ margin: "4px 0 0", fontSize: 22 }}>{chatMode ? (chatBusiness?.name || "Chat by account code") : selected ? selected.business_name : "Find a shop"}</h2></div>
+              <div><small style={{ color: "#526079", fontWeight: 700, letterSpacing: ".06em" }}>CUSTOMER BROWSER</small><h2 style={{ margin: "4px 0 0", fontSize: 22 }}>{chatMode ? (chatBusiness?.name || "Chat by account code") : selected ? selected.business_name : "Find a shop"}</h2></div>
               <button type="button" onClick={close} aria-label="Close shop browser" style={{ border: "1px solid #dbe2ef", background: "#f8fafc", borderRadius: 10, padding: "8px 12px", cursor: "pointer" }}>✕</button>
             </div>
             <div style={{display:"flex",gap:8,marginBottom:14}}>
@@ -261,7 +261,7 @@ export default function CustomerBrowser() {
               <section>
                 {!chatBusiness ? (
                   <>
-                    <p style={{color:"#526079",marginTop:0}}>Enter the business account code to open a private SEN AI chat.</p>
+                    <p style={{color:"#526079",marginTop:0}}>Enter the business account code to open a private chat.</p>
                     <form onSubmit={lookupChatBusiness} style={{display:"grid",gap:10}}>
                       <input value={chatCode} onChange={e=>setChatCode(e.target.value.toUpperCase().replace(/[^A-F0-9]/g,"").slice(0,10))} placeholder="10-character account code" aria-label="Business account code" maxLength={10} autoCapitalize="characters" required style={{border:"1px solid #cfd8e6",borderRadius:11,padding:"13px",fontSize:18,letterSpacing:3,textTransform:"uppercase"}}/>
                       <button type="submit" disabled={chatBusy||chatCode.length!==10} style={{border:0,borderRadius:11,background:"#1457e8",color:"#fff",padding:12,fontWeight:700}}>{chatBusy?"Checking…":"Find business"}</button>
@@ -272,7 +272,7 @@ export default function CustomerBrowser() {
                     <button type="button" onClick={()=>setChatBusiness(null)} style={{border:0,background:"transparent",color:"#1457e8",padding:"4px 0 12px"}}>← Change account code</button>
                     <div style={{display:"flex",alignItems:"center",gap:12,padding:12,border:"1px solid #e5eaf2",borderRadius:13,marginBottom:14}}>
                       {chatBusiness.profile_image_url?<img src={chatBusiness.profile_image_url} alt="" style={{width:48,height:48,borderRadius:12,objectFit:"cover"}}/>:<span style={{width:48,height:48,borderRadius:12,background:"#eef4ff",display:"grid",placeItems:"center",fontSize:22}}>🏪</span>}
-                      <div><b>{chatBusiness.name}</b><small style={{display:"block",color:"#667085"}}>SEN AI business account</small></div>
+                      <div><b>{chatBusiness.name}</b><small style={{display:"block",color:"#667085"}}>Business account</small></div>
                     </div>
                     <form onSubmit={startAccountChat} style={{display:"grid",gap:10}}>
                       <input value={chatName} onChange={e=>setChatName(e.target.value)} placeholder="Your name" aria-label="Your name" maxLength={100} minLength={2} required style={{border:"1px solid #cfd8e6",borderRadius:10,padding:12}}/>
