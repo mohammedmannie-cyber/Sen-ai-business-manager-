@@ -209,14 +209,19 @@ export default function Home() {
     }
   }
 
+  const restreamBusiness = businesses.find((business) => business.owner_id === currentUserId) ?? null;
+
   async function connectRestream() {
-    if (!activeBusiness) return;
+    if (!restreamBusiness) {
+      setRestreamStatusMessage("Connect Restream from a business workspace you own.");
+      return;
+    }
     setRestreamBusy(true);
     setError("");
     setRestreamStatusMessage("");
     try {
       const { data, error: invokeError } = await db.functions.invoke("restream-oauth", {
-        body: { action: "start", businessId: activeBusiness.id },
+        body: { action: "start", businessId: restreamBusiness.id },
       });
       if (invokeError) {
         let detail: any = null;
@@ -234,11 +239,11 @@ export default function Home() {
   }
 
   useEffect(() => {
-    if (page !== "settings" || !activeBusiness) return;
+    if (page !== "settings" || !restreamBusiness) return;
     let alive = true;
     void (async () => {
       const { data, error: invokeError } = await db.functions.invoke("restream-oauth", {
-        body: { action: "status", businessId: activeBusiness.id },
+        body: { action: "status", businessId: restreamBusiness.id },
       });
       if (!alive) return;
       if (invokeError) {
@@ -250,7 +255,7 @@ export default function Home() {
       setRestreamStatusMessage(data?.error ? String(data.error) : "");
     })();
     return () => { alive = false; };
-  }, [page, activeBusiness?.id]);
+  }, [page, restreamBusiness?.id, currentUserId]);
 
   async function sendInboxReply() {
     if(!selectedConversationId){setError("Please select a customer conversation before replying.");return;}
