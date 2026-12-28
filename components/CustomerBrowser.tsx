@@ -51,7 +51,7 @@ function ProductTile({ product, currency, quantity, onChangeQuantity }: { produc
 }
 
 export default function CustomerBrowser() {
-  const db = createClient();
+  const [db] = useState(() => createClient());
   const [open, setOpen] = useState(false);
   const [term, setTerm] = useState("");
   const [shops, setShops] = useState<Shop[]>([]);
