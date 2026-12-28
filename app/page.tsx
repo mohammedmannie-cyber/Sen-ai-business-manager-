@@ -243,10 +243,8 @@ export default function Home() {
       const channels = Array.isArray(data.channels) ? data.channels : [];
       setRestreamConnected(true);
       setRestreamChannels(channels);
-      const storageKey = `sen-ai-restream-channels:${restreamBusiness.id}`;
-      const saved = typeof window !== "undefined" ? window.localStorage.getItem(storageKey) : null;
-      const savedIds = saved ? JSON.parse(saved) as string[] : [];
-      setSelectedRestreamChannels(savedIds.length ? savedIds.filter(id => channels.some((channel:any) => channel.id === id)) : channels.filter((channel:any) => channel.active).map((channel:any) => channel.id));
+      const savedIds = Array.isArray(data.selectedChannelIds) ? data.selectedChannelIds.map(String) : [];
+      setSelectedRestreamChannels(savedIds.length ? savedIds.filter((id:string) => channels.some((channel:any) => channel.id === id)) : channels.filter((channel:any) => channel.active).map((channel:any) => channel.id));
       setRestreamSelectionMessage("");
       if (!channels.length) setRestreamStatusMessage("No streaming platforms are connected to this Restream account yet. Add platforms in Restream, then refresh here.");
     } catch (err) {
@@ -256,10 +254,27 @@ export default function Home() {
     }
   }
 
-  function saveRestreamChannelSelection() {
-    if (!restreamBusiness) return;
-    window.localStorage.setItem(`sen-ai-restream-channels:${restreamBusiness.id}`, JSON.stringify(selectedRestreamChannels));
-    setRestreamSelectionMessage("Your platform selection has been saved for this business.");
+  async function saveRestreamChannelSelection() {
+    if (!restreamBusiness || !selectedRestreamChannels.length) return;
+    setRestreamChannelsBusy(true);
+    setRestreamSelectionMessage("");
+    try {
+      const { data, error: invokeError } = await db.functions.invoke("restream-oauth", {
+        body: { action: "saveSelection", businessId: restreamBusiness.id, channelIds: selectedRestreamChannels },
+      });
+      if (invokeError) {
+        let detail: any = null;
+        try { detail = await invokeError.context?.json?.(); } catch {}
+        throw new Error(detail?.error || invokeError.message || "Could not save platform selection.");
+      }
+      if (data?.saved !== true) throw new Error(data?.error || "Platform selection was not saved.");
+      setSelectedRestreamChannels(Array.isArray(data.selectedChannelIds) ? data.selectedChannelIds : selectedRestreamChannels);
+      setRestreamSelectionMessage("Your platform selection is saved to this business account.");
+    } catch (err) {
+      setRestreamSelectionMessage(err instanceof Error ? err.message : "Could not save platform selection.");
+    } finally {
+      setRestreamChannelsBusy(false);
+    }
   }
 
   useEffect(() => {
