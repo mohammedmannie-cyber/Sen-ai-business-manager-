@@ -8,6 +8,8 @@ export default function StoreManager({ businessId, onClose }: { businessId: stri
   const db = createClient();
   const [profile, setProfile] = useState<Profile>({ store_description: "", address: "", city: "", phone: "", currency_code: "XOF", store_enabled: true });
   const [photo, setPhoto] = useState("");
+  const [profileSaved, setProfileSaved] = useState(false);
+  const [editingProfile, setEditingProfile] = useState(true);
   const [shopName, setShopName] = useState("");
   const [products, setProducts] = useState<Product[]>([]);
   const [draft, setDraft] = useState({ name: "", description: "", price: "", currency_code: "XOF", image_url: "", image_urls: [] as string[] });
@@ -22,7 +24,7 @@ export default function StoreManager({ businessId, onClose }: { businessId: stri
       db.from("businesses").select("name,profile_image_url").eq("id", businessId).single()
     ]);
     if (p.error || prods.error || b.error) { setError(p.error?.message || prods.error?.message || b.error?.message || "Could not load shop."); return; }
-    if (p.data) setProfile(p.data as Profile);
+    if (p.data) { setProfile(p.data as Profile); setProfileSaved(true); setEditingProfile(false); }
     setProducts((prods.data || []) as Product[]);
     setPhoto(b.data?.profile_image_url || "");
     setShopName(b.data?.name || "");
@@ -57,8 +59,9 @@ export default function StoreManager({ businessId, onClose }: { businessId: stri
       const { error: photoError } = await db.from("businesses").update({ name: shopName.trim(), profile_image_url: photo.trim() || null }).eq("id", businessId);
       if (!shopName.trim()) throw new Error("Enter your shop name.");
       if (photoError) throw photoError;
-      setNotice("Shop profile saved.");
-      onClose?.();
+      setProfileSaved(true);
+      setEditingProfile(false);
+      setNotice("Shop profile saved. You can now add products.");
     } catch (e) { setError(e instanceof Error ? e.message : "Could not save profile."); }
     finally { setBusy(false); }
   }
@@ -85,10 +88,11 @@ export default function StoreManager({ businessId, onClose }: { businessId: stri
   }
   return <div className="sen-card">
     <h2>Shop profile & products</h2><p>Manage the public shop profile and the products customers can find in Browse shops.</p>
+    {editingProfile ? <>
     <form onSubmit={saveProfile} style={{ display: "grid", gap: 10 }}>
       <label>Shop name<input required maxLength={160} value={shopName} onChange={e => setShopName(e.target.value)} placeholder="Enter your shop name" /></label>
       <label>Shop description<textarea value={profile.store_description || ""} onChange={e => setProfile({ ...profile, store_description: e.target.value })} maxLength={1200} placeholder="Describe your shop" /></label>
-      <label>Upload shop profile image (JPG, PNG, WEBP · max 5 MB)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => { const file = e.target.files?.[0]; if (file) void uploadImage(file, "shop"); }} /></label>{photo && <img src={photo} alt="Shop profile preview" style={{ width: 96, height: 96, objectFit: "cover", borderRadius: 12 }} />}
+      <label>Upload shop profile image (JPG, PNG, WEBP · max 5 MB)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => { const file = e.target.files?.[0]; if (file) void uploadImage(file, "shop"); }} /></label>{photo && <img src={photo} alt="Shop profile preview" style={{ width: 160, height: 160, objectFit: "cover", borderRadius: 16 }} />}
       <label>Address<input value={profile.address || ""} onChange={e => setProfile({ ...profile, address: e.target.value })} maxLength={300} /></label>
       <label>City<input value={profile.city || ""} onChange={e => setProfile({ ...profile, city: e.target.value })} maxLength={100} /></label>
       <label>Phone<input value={profile.phone || ""} onChange={e => setProfile({ ...profile, phone: e.target.value })} maxLength={30} /></label>
@@ -96,13 +100,15 @@ export default function StoreManager({ businessId, onClose }: { businessId: stri
       <label style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" checked={profile.store_enabled} onChange={e => setProfile({ ...profile, store_enabled: e.target.checked })} /> Shop is open to customers</label>
       <button className="sen-primary" disabled={busy}>{busy ? "Saving…" : "Save shop profile"}</button>
     </form>
-    <hr/><h3>Add product one by one</h3><p>Enter each product name and its own price, then tap Add product to save it separately.</p>
+
+    </> : <div style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap"}}><p>Shop profile saved to your account.</p><button type="button" onClick={()=>setEditingProfile(true)}>Edit profile</button><button type="button" onClick={onClose}>Close settings</button></div>}
+    {profileSaved ? <><hr/><h3>Add product one by one</h3><p>Enter each product name and its own price, then tap Add product to save it separately.</p>
     <form onSubmit={addProduct} style={{ display: "grid", gap: 10 }}>
       <input required maxLength={160} placeholder="Product name" value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })}/>
       <textarea maxLength={1000} placeholder="Product description" value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })}/>
       <label>Product price<input required type="number" min="0" step="0.01" placeholder="Enter this product’s price" value={draft.price} onChange={e => setDraft({ ...draft, price: e.target.value })}/></label>
       <label>Product currency<input required maxLength={3} minLength={3} placeholder="Currency (XOF)" value={draft.currency_code} onChange={e => setDraft({ ...draft, currency_code: e.target.value.toUpperCase() })}/></label>
-      <label>Upload product photos (up to 10 · each max 5 MB)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => { const file = e.target.files?.[0]; if (file) void uploadImage(file, "product"); }}/></label>{draft.image_url && <img src={draft.image_url} alt="Product image preview" style={{ width: 96, height: 96, objectFit: "cover", borderRadius: 12 }}/>}
+      <label>Upload product photos (up to 10 · each max 5 MB)<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={e => { void uploadProductPhotos(e.target.files); e.currentTarget.value = ""; }}/></label>{draft.image_urls.map((url,index) => <img key={url} src={url} alt={`Product photo ${index+1}`} style={{ width: 90, height: 90, objectFit: "cover", borderRadius: 12, marginRight: 6 }}/>) }
       <button className="sen-primary" disabled={busy}>{busy ? "Saving…" : "Add product"}</button>
     </form>
     <hr/><h3>Your products ({products.length})</h3>
@@ -111,6 +117,7 @@ export default function StoreManager({ businessId, onClose }: { businessId: stri
       <div style={{ flex: 1, minWidth: 0 }}><b>{item.name}</b><small style={{ display: "block" }}>{item.price} {item.currency_code} · {item.is_active ? "Available" : "Hidden"}</small><small>{item.description}</small></div>
       <button type="button" onClick={() => void toggleProduct(item)}>{item.is_active ? "Hide" : "Show"}</button><button type="button" onClick={() => void removeProduct(item)}>Delete</button>
     </div>)}
+    </> : <p>Save your shop profile first to unlock adding products.</p>}
     {notice && <p className="sen-message" role="status">{notice}</p>}{error && <p className="sen-error" role="alert">{error}</p>}
   </div>;
 }
