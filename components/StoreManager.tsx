@@ -8,6 +8,7 @@ export default function StoreManager({ businessId }: { businessId: string }) {
   const db = createClient();
   const [profile, setProfile] = useState<Profile>({ store_description: "", address: "", city: "", phone: "", currency_code: "XOF", store_enabled: true });
   const [photo, setPhoto] = useState("");
+  const [shopName, setShopName] = useState("");
   const [products, setProducts] = useState<Product[]>([]);
   const [draft, setDraft] = useState({ name: "", description: "", price: "", currency_code: "XOF", image_url: "", image_urls: [] as string[] });
   const [busy, setBusy] = useState(false);
@@ -18,12 +19,13 @@ export default function StoreManager({ businessId }: { businessId: string }) {
     const [p, prods, b] = await Promise.all([
       db.from("business_profiles").select("store_description,address,city,phone,currency_code,store_enabled").eq("business_id", businessId).maybeSingle(),
       db.from("business_products").select("id,name,description,price,currency_code,image_url,is_active").eq("business_id", businessId).order("created_at", { ascending: false }),
-      db.from("businesses").select("profile_image_url").eq("id", businessId).single()
+      db.from("businesses").select("name,profile_image_url").eq("id", businessId).single()
     ]);
     if (p.error || prods.error || b.error) { setError(p.error?.message || prods.error?.message || b.error?.message || "Could not load shop."); return; }
     if (p.data) setProfile(p.data as Profile);
     setProducts((prods.data || []) as Product[]);
     setPhoto(b.data?.profile_image_url || "");
+    setShopName(b.data?.name || "");
   }
   useEffect(() => { void load(); }, [businessId]);
   async function uploadImage(file: File, purpose: "shop" | "product") {
@@ -46,7 +48,8 @@ export default function StoreManager({ businessId }: { businessId: string }) {
     try {
       const { error: profileError } = await db.from("business_profiles").upsert({ business_id: businessId, store_description: profile.store_description, address: profile.address, city: profile.city, phone: profile.phone, currency_code: profile.currency_code.toUpperCase(), store_enabled: profile.store_enabled }, { onConflict: "business_id" });
       if (profileError) throw profileError;
-      const { error: photoError } = await db.from("businesses").update({ profile_image_url: photo.trim() || null }).eq("id", businessId);
+      const { error: photoError } = await db.from("businesses").update({ name: shopName.trim(), profile_image_url: photo.trim() || null }).eq("id", businessId);
+      if (!shopName.trim()) throw new Error("Enter your shop name.");
       if (photoError) throw photoError;
       setNotice("Shop profile saved.");
     } catch (e) { setError(e instanceof Error ? e.message : "Could not save profile."); }
@@ -85,11 +88,11 @@ export default function StoreManager({ businessId }: { businessId: string }) {
       <label style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" checked={profile.store_enabled} onChange={e => setProfile({ ...profile, store_enabled: e.target.checked })} /> Shop is open to customers</label>
       <button className="sen-primary" disabled={busy}>{busy ? "Saving…" : "Save shop profile"}</button>
     </form>
-    <hr/><h3>Add a product</h3>
+    <hr/><h3>Add product one by one</h3><p>Enter each product name and its own price, then tap Add product to save it separately.</p>
     <form onSubmit={addProduct} style={{ display: "grid", gap: 10 }}>
       <input required maxLength={160} placeholder="Product name" value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })}/>
       <textarea maxLength={1000} placeholder="Product description" value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })}/>
-      <input required type="number" min="0" step="0.01" placeholder="Price" value={draft.price} onChange={e => setDraft({ ...draft, price: e.target.value })}/>
+      <label>Product price<input required type="number" min="0" step="0.01" placeholder="Enter this product’s price" value={draft.price} onChange={e => setDraft({ ...draft, price: e.target.value })}/>
       <input required maxLength={3} minLength={3} placeholder="Currency (XOF)" value={draft.currency_code} onChange={e => setDraft({ ...draft, currency_code: e.target.value.toUpperCase() })}/>
       <label>Upload product image (optional · JPG, PNG, WEBP · max 5 MB)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => { const file = e.target.files?.[0]; if (file) void uploadImage(file, "product"); }}/></label>{draft.image_url && <img src={draft.image_url} alt="Product image preview" style={{ width: 96, height: 96, objectFit: "cover", borderRadius: 12 }}/>}
       <button className="sen-primary" disabled={busy}>{busy ? "Saving…" : "Add product"}</button>
