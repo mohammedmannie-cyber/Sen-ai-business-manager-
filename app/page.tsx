@@ -11,7 +11,22 @@ import "./mobile.css";
 const ROBOT = "https://media.easy-peasy.ai/8d7177bc-dc15-4f04-ac4d-cb7e09b72cd9/ff3cefb4-59e3-4e3c-91d7-3ae90422ca63_medium.webp";
 
 function cleanSourceUrl(value: unknown): string { let raw=String(value??"").trim().replace(/\\([&()])/g,"$1").replace(/&amp;/g,"&"); const marker=raw.indexOf("]("); if(marker>=0&&raw.endsWith(")")) raw=raw.slice(marker+2,-1); raw=raw.replace(/\\([&()])/g,"$1"); try { const url=new URL(raw); return url.protocol==="https:"||url.protocol==="http:"?url.toString():""; } catch { return ""; } }
-function formatInboxContent(value: unknown): string {\n  return String(value ?? "")\n    .replace(/\\\\r\\\\n|\\\\n|\\\\r/g, "\\n")\n    .replace(/[\\u200B-\\u200F\\u2060\\uFEFF]/g, "")\n    .replace(/&nbsp;/gi, " ")\n    .replace(/&amp;/gi, "&")\n    .replace(/&lt;/gi, "<")\n    .replace(/&gt;/gi, ">")\n    .replace(/&quot;/gi, "\\\"")\n    .replace(/&#39;/gi, "'")\n    .replace(/[ \\t]+\\n/g, "\\n")\n    .replace(/\\n{3,}/g, "\\n\\n")\n    .trim();\n}\n\nfunction parseBranch(value: unknown): Record<string, unknown> | null { if (value && typeof value === "object" && !Array.isArray(value)) return value as Record<string, unknown>; if (typeof value === "string") { try { const parsed=JSON.parse(value); return parsed && typeof parsed === "object" ? parsed as Record<string, unknown> : null; } catch { return null; } } return null; }
+function formatInboxContent(value: unknown): string {
+  return String(value ?? "")
+    .replace(/\\r\\n|\\n|\\r/g, "\n")
+    .replace(/[\u200B-\u200F\u2060\uFEFF]/g, "")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, "\"")
+    .replace(/&#39;/gi, "'")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+function parseBranch(value: unknown): Record<string, unknown> | null { if (value && typeof value === "object" && !Array.isArray(value)) return value as Record<string, unknown>; if (typeof value === "string") { try { const parsed=JSON.parse(value); return parsed && typeof parsed === "object" ? parsed as Record<string, unknown> : null; } catch { return null; } } return null; }
 
 function renderKnowledgeValue(value: unknown): ReactNode {
   if (value === null || value === undefined || value === "") return null;
