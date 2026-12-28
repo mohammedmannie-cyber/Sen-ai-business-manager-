@@ -94,7 +94,8 @@ export default function AgoraCalls({db,businessId,accountCode,userId}:Props) {
     try{
       const channelName="senai-"+mode+"-"+crypto.randomUUID().replace(/-/g,"");
       const callerUid=crypto.getRandomValues(new Uint32Array(1))[0]%2_000_000_000+1;
-      const {data:conversation,error:convError}=await db.from("business_network_conversations").insert({business_a_id:businessId,business_b_id:recipient.id,created_by:userId}).select("id").single();
+      const [businessAId,businessBId]=[businessId,recipient.id].sort((a,b)=>a.localeCompare(b));
+      const {data:conversation,error:convError}=await db.from("business_network_conversations").insert({business_a_id:businessAId,business_b_id:businessBId,created_by:userId}).select("id").single();
       if(convError)throw convError;
       const {data:newCall,error:callError}=await db.from("business_network_calls").insert({conversation_id:conversation.id,caller_business_id:businessId,callee_business_id:recipient.id,initiated_by:userId,status:"ringing",provider:"agora",channel_name:channelName,caller_uid:callerUid,expires_at:new Date(Date.now()+45_000).toISOString()}).select("*").single();
       if(callError)throw callError;
