@@ -1,7 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+
+type ChatBusiness = { name: string; profile_image_url: string | null; account_code?: string };
+type ChatMessage = { id: string; sender: "customer" | "owner" | "assistant"; content: string; created_at: string };
 
 type Shop = {
   business_id: string;
@@ -61,7 +64,93 @@ export default function CustomerBrowser() {
   const [customer, setCustomer] = useState({ name: "", phone: "", address: "", note: "" });
   const [orderBusy, setOrderBusy] = useState(false);
   const [orderMessage, setOrderMessage] = useState("");
+  const [chatMode, setChatMode] = useState(false);
+  const [chatCode, setChatCode] = useState("");
+  const [chatBusiness, setChatBusiness] = useState<ChatBusiness | null>(null);
+  const [chatName, setChatName] = useState("");
+  const [chatFirstMessage, setChatFirstMessage] = useState("");
+  const [chatConversationId, setChatConversationId] = useState("");
+  const [chatToken, setChatToken] = useState("");
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [chatBusy, setChatBusy] = useState(false);
+  const [chatError, setChatError] = useState("");
 
+
+  async function lookupChatBusiness(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setChatBusy(true); setChatError("");
+    try {
+      const { data, error: requestError } = await db.functions.invoke("business-chat", {
+        body: { action: "lookup", account_code: chatCode.trim().toUpperCase() }
+      });
+      if (requestError) {
+        let detail: any = null; try { detail = await requestError.context?.json?.(); } catch {}
+        throw new Error(detail?.error || requestError.message || "Could not find this business.");
+      }
+      if (data?.error) throw new Error(String(data.error));
+      setChatBusiness(data.business as ChatBusiness);
+    } catch (err) {
+      setChatError(err instanceof Error ? err.message : "Could not find this business.");
+      setChatBusiness(null);
+    } finally { setChatBusy(false); }
+  }
+
+  async function startAccountChat(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!chatBusiness) return;
+    setChatBusy(true); setChatError("");
+    try {
+      const { data, error: requestError } = await db.functions.invoke("business-chat", {
+        body: { action: "start", account_code: chatCode.trim().toUpperCase(), customer_name: chatName.trim(), message: chatFirstMessage.trim() }
+      });
+      if (requestError) {
+        let detail: any = null; try { detail = await requestError.context?.json?.(); } catch {}
+        throw new Error(detail?.error || requestError.message || "Could not start the chat.");
+      }
+      if (data?.error) throw new Error(String(data.error));
+      setChatConversationId(String(data.conversation_id));
+      setChatToken(String(data.access_token));
+      setChatMessages((data.messages ?? []) as ChatMessage[]);
+      setChatFirstMessage("");
+    } catch (err) {
+      setChatError(err instanceof Error ? err.message : "Could not start the chat.");
+    } finally { setChatBusy(false); }
+  }
+
+  async function refreshAccountChat() {
+    if (!chatConversationId || !chatToken) return;
+    const { data, error: requestError } = await db.functions.invoke("business-chat", {
+      body: { action: "messages", conversation_id: chatConversationId, access_token: chatToken }
+    });
+    if (!requestError && !data?.error) setChatMessages((data?.messages ?? []) as ChatMessage[]);
+  }
+
+  async function sendAccountChatMessage(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!chatConversationId || !chatToken || !chatFirstMessage.trim()) return;
+    setChatBusy(true); setChatError("");
+    try {
+      const { data, error: requestError } = await db.functions.invoke("business-chat", {
+        body: { action: "reply", conversation_id: chatConversationId, access_token: chatToken, message: chatFirstMessage.trim() }
+      });
+      if (requestError) {
+        let detail: any = null; try { detail = await requestError.context?.json?.(); } catch {}
+        throw new Error(detail?.error || requestError.message || "Message could not be sent.");
+      }
+      if (data?.error) throw new Error(String(data.error));
+      setChatFirstMessage("");
+      await refreshAccountChat();
+    } catch (err) {
+      setChatError(err instanceof Error ? err.message : "Message could not be sent.");
+    } finally { setChatBusy(false); }
+  }
+
+  useEffect(() => {
+    if (!chatConversationId || !chatToken) return;
+    void refreshAccountChat();
+    const timer = window.setInterval(() => { void refreshAccountChat(); }, 4000);
+    return () => window.clearInterval(timer);
+  }, [chatConversationId, chatToken]);
 
   async function search(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -154,10 +243,54 @@ export default function CustomerBrowser() {
         <div role="dialog" aria-modal="true" aria-label="Customer shop browser" style={{ position: "fixed", inset: 0, zIndex: 1300, background: "rgba(10,18,40,.42)", display: "flex", justifyContent: "flex-end", alignItems: "flex-end", padding: 14 }}>
           <section style={{ width: "min(440px, 100%)", maxHeight: "min(82vh, 760px)", overflow: "auto", background: "#fff", color: "#101828", borderRadius: 20, boxShadow: "0 18px 60px rgba(0,0,0,.24)", padding: 18 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 14 }}>
-              <div><small style={{ color: "#526079", fontWeight: 700, letterSpacing: ".06em" }}>SEN AI CUSTOMER BROWSER</small><h2 style={{ margin: "4px 0 0", fontSize: 22 }}>{selected ? selected.business_name : "Find a shop"}</h2></div>
+              <div><small style={{ color: "#526079", fontWeight: 700, letterSpacing: ".06em" }}>SEN AI CUSTOMER BROWSER</small><h2 style={{ margin: "4px 0 0", fontSize: 22 }}>{chatMode ? (chatBusiness?.name || "Chat by account code") : selected ? selected.business_name : "Find a shop"}</h2></div>
               <button type="button" onClick={close} aria-label="Close shop browser" style={{ border: "1px solid #dbe2ef", background: "#f8fafc", borderRadius: 10, padding: "8px 12px", cursor: "pointer" }}>✕</button>
             </div>
-            {selected ? (
+            <div style={{display:"flex",gap:8,marginBottom:14}}>
+              <button type="button" onClick={()=>{setChatMode(false);setChatError("");}} style={{flex:1,border:chatMode?"1px solid #dbe2ef":"1px solid #1457e8",borderRadius:10,padding:10,background:chatMode?"#fff":"#eaf1ff",color:"#1457e8",fontWeight:700}}>🛍️ Browse shops</button>
+              <button type="button" onClick={()=>{setChatMode(true);setChatError("");}} style={{flex:1,border:chatMode?"1px solid #1457e8":"1px solid #dbe2ef",borderRadius:10,padding:10,background:chatMode?"#eaf1ff":"#fff",color:"#1457e8",fontWeight:700}}>💬 Chat by code</button>
+            </div>
+            {chatMode ? (
+              <section>
+                {!chatBusiness ? (
+                  <>
+                    <p style={{color:"#526079",marginTop:0}}>Enter the business account code to open a private SEN AI chat.</p>
+                    <form onSubmit={lookupChatBusiness} style={{display:"grid",gap:10}}>
+                      <input value={chatCode} onChange={e=>setChatCode(e.target.value.toUpperCase().replace(/[^A-F0-9]/g,"").slice(0,10))} placeholder="10-character account code" aria-label="Business account code" maxLength={10} autoCapitalize="characters" required style={{border:"1px solid #cfd8e6",borderRadius:11,padding:"13px",fontSize:18,letterSpacing:3,textTransform:"uppercase"}}/>
+                      <button type="submit" disabled={chatBusy||chatCode.length!==10} style={{border:0,borderRadius:11,background:"#1457e8",color:"#fff",padding:12,fontWeight:700}}>{chatBusy?"Checking…":"Find business"}</button>
+                    </form>
+                  </>
+                ) : !chatConversationId ? (
+                  <>
+                    <button type="button" onClick={()=>setChatBusiness(null)} style={{border:0,background:"transparent",color:"#1457e8",padding:"4px 0 12px"}}>← Change account code</button>
+                    <div style={{display:"flex",alignItems:"center",gap:12,padding:12,border:"1px solid #e5eaf2",borderRadius:13,marginBottom:14}}>
+                      {chatBusiness.profile_image_url?<img src={chatBusiness.profile_image_url} alt="" style={{width:48,height:48,borderRadius:12,objectFit:"cover"}}/>:<span style={{width:48,height:48,borderRadius:12,background:"#eef4ff",display:"grid",placeItems:"center",fontSize:22}}>🏪</span>}
+                      <div><b>{chatBusiness.name}</b><small style={{display:"block",color:"#667085"}}>SEN AI business account</small></div>
+                    </div>
+                    <form onSubmit={startAccountChat} style={{display:"grid",gap:10}}>
+                      <input value={chatName} onChange={e=>setChatName(e.target.value)} placeholder="Your name" aria-label="Your name" maxLength={100} minLength={2} required style={{border:"1px solid #cfd8e6",borderRadius:10,padding:12}}/>
+                      <textarea value={chatFirstMessage} onChange={e=>setChatFirstMessage(e.target.value)} placeholder="Write your first message…" aria-label="First message" maxLength={4000} required rows={4} style={{border:"1px solid #cfd8e6",borderRadius:10,padding:12,resize:"vertical"}}/>
+                      <button type="submit" disabled={chatBusy||!chatName.trim()||!chatFirstMessage.trim()} style={{border:0,borderRadius:11,background:"#1457e8",color:"#fff",padding:12,fontWeight:700}}>{chatBusy?"Starting chat…":"Start chat"}</button>
+                    </form>
+                  </>
+                ) : (
+                  <>
+                    <div style={{display:"flex",alignItems:"center",gap:10,paddingBottom:12,borderBottom:"1px solid #e5eaf2"}}>
+                      {chatBusiness.profile_image_url?<img src={chatBusiness.profile_image_url} alt="" style={{width:42,height:42,borderRadius:"50%",objectFit:"cover"}}/>:<span style={{width:42,height:42,borderRadius:"50%",background:"#eef4ff",display:"grid",placeItems:"center"}}>🏪</span>}
+                      <div><b>{chatBusiness.name}</b><small style={{display:"block",color:"#16803c"}}>SEN AI private chat</small></div>
+                    </div>
+                    <div style={{height:300,overflowY:"auto",padding:12,margin:"12px 0",borderRadius:12,background:"#efeae2",display:"flex",flexDirection:"column",gap:8}}>
+                      {chatMessages.map(item=><div key={item.id} style={{alignSelf:item.sender==="customer"?"flex-end":"flex-start",maxWidth:"88%",padding:"9px 12px",borderRadius:item.sender==="customer"?"13px 13px 4px 13px":"13px 13px 13px 4px",background:item.sender==="customer"?"#d9fdd3":"#fff",color:"#172033",whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{item.content}<small style={{display:"block",opacity:.55,fontSize:10,marginTop:5}}>{new Date(item.created_at).toLocaleString()}</small></div>)}
+                    </div>
+                    <form onSubmit={sendAccountChatMessage} style={{display:"flex",gap:8,alignItems:"end"}}>
+                      <textarea value={chatFirstMessage} onChange={e=>setChatFirstMessage(e.target.value)} placeholder="Type a message…" aria-label="Chat message" maxLength={4000} rows={2} style={{flex:1,minWidth:0,border:"1px solid #cfd8e6",borderRadius:11,padding:10,resize:"vertical"}}/>
+                      <button type="submit" disabled={chatBusy||!chatFirstMessage.trim()} style={{border:0,borderRadius:11,background:"#1457e8",color:"#fff",padding:"12px 15px",fontWeight:700}}>Send</button>
+                    </form>
+                  </>
+                )}
+                {chatError && <p role="alert" style={{color:"#b42318",fontSize:13}}>{chatError}</p>}
+              </section>
+            ) : selected ? (
               <>
                 <button type="button" onClick={() => setSelected(null)} style={{ border: 0, background: "transparent", color: "#1457e8", padding: "4px 0 12px", cursor: "pointer" }}>← Back to search</button>
                 {selected.profile_image_url && <img src={selected.profile_image_url} alt={selected.business_name} style={{ width: "100%", height: 150, objectFit: "cover", borderRadius: 14, marginBottom: 12 }} />}
