@@ -221,7 +221,10 @@ export default function Home() {
 
   async function loadRestreamChannels() {
     if (!restreamBusiness) {
-      setRestreamStatusMessage("Open a business workspace you own to use Live Streaming.");
+      setRestreamConnected(false);
+      setRestreamChannels([]);
+      setSelectedRestreamChannels([]);
+      setRestreamStatusMessage("Streaming is blocked for this workspace. Select a business you own.");
       return;
     }
     setRestreamChannelsBusy(true);
@@ -310,7 +313,13 @@ export default function Home() {
   }
 
   useEffect(() => {
-    if (page !== "settings" || !restreamBusiness) return;
+    if (page !== "settings") return;
+    if (!restreamBusiness) {
+      setRestreamConnected(false);
+      setRestreamScopes([]);
+      setRestreamStatusMessage("Streaming is blocked for this workspace. Select a business you own.");
+      return;
+    }
     let alive = true;
     void (async () => {
       const { data, error: invokeError } = await db.functions.invoke("restream-oauth", {
