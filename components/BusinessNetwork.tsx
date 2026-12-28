@@ -13,7 +13,7 @@ function prettyTime(value: string) {
 }
 
 export default function BusinessNetwork({ activeBusiness, businesses }: { activeBusiness: Business | null; businesses: Business[] }) {
-  const db = createClient();
+  const db = useMemo(() => createClient(), []);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Business[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>([]);
