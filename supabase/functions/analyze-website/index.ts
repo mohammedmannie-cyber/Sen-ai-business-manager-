@@ -257,16 +257,19 @@ Deno.serve(async (request) => {
     addFact("Prices and currency", knowledge.prices_or_currency, "policy");
     addFact("Delivery and service terms", knowledge.delivery_or_service_terms, "policy");
     addFact("Corroborating sources and identity signals", signals, "corroborating_source", "independent_directory");
-    if (facts.length) {
+    if (facts.length && status === "website_consistent") {
+      // Only persist customer-facing knowledge after identity checks pass. Unmatched or contradictory analyses stay review-only.
       const { error: clearError } = await admin.from("business_knowledge").delete().eq("business_id", id);
       if (clearError) throw new Error("Could not refresh saved website knowledge: " + clearError.message);
       const { error: factsError } = await admin.from("business_knowledge").insert(facts.map(f => ({ business_id: id, title: f.title, content: f.content, source_type: f.source_type, source_kind: f.source_kind, source_url: f.source_url, source_title: f.source_title, evidence: f.evidence, confidence_score: f.confidence_score, verified_at: new Date().toISOString(), created_by: user.id })));
       if (factsError) throw new Error("Could not save source-backed knowledge records: " + factsError.message);
     }
-    const { error: updateError } = await admin.from("businesses")
-      .update({ knowledge, knowledge_updated_at: new Date().toISOString() })
-      .eq("id", id).eq("owner_id", user.id);
-    if (updateError) throw new Error("Could not save business knowledge: " + updateError.message);
+    if (status === "website_consistent") {
+      const { error: updateError } = await admin.from("businesses")
+        .update({ knowledge, knowledge_updated_at: new Date().toISOString() })
+        .eq("id", id).eq("owner_id", user.id);
+      if (updateError) throw new Error("Could not save business knowledge: " + updateError.message);
+    }
 
     const { error: reviewError } = await admin.from("business_website_reviews").insert({
       business_id: id, owner_id: user.id, status,
