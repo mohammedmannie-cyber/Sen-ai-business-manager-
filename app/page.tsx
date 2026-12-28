@@ -87,10 +87,16 @@ export default function Home() {
     if(authError) {setError(authError.message);return;}
     if(!user) {setSessionReady(true);return;}
     setUserEmail(user.email??"");setCurrentUserId(user.id);
-    const {data,error:queryError}=await db.from("businesses").select("id,owner_id,name,business_type,website,knowledge,created_at,profile_image_url,account_code").order("created_at",{ascending:true});
-    if(queryError){setError(queryError.message);setSessionReady(true);return;}
-    const {data:memberships}=await db.from("business_inbox_members").select("business_id");
+    // Restrict workspaces to this user: owned businesses plus inbox memberships.
+    const {data:memberships,error:membershipError}=await db.from("business_inbox_members").select("business_id").eq("user_id",user.id);
+    if(membershipError){setError(membershipError.message);setSessionReady(true);return;}
     const memberIds=new Set((memberships??[]).map(item=>item.business_id as string));
+    const businessQuery=db.from("businesses").select("id,owner_id,name,business_type,website,knowledge,created_at,profile_image_url,account_code");
+    const scopedQuery=memberIds.size
+      ? businessQuery.or(`owner_id.eq.${user.id},id.in.(${[...memberIds].join(",")})`)
+      : businessQuery.eq("owner_id",user.id);
+    const {data,error:queryError}=await scopedQuery.order("created_at",{ascending:true});
+    if(queryError){setError(queryError.message);setSessionReady(true);return;}
     const rows=(data??[]) as Business[];
     rows.sort((a,b)=>Number(memberIds.has(b.id))-Number(memberIds.has(a.id))||Date.parse(a.created_at)-Date.parse(b.created_at));
     setBusinesses(rows);setActiveBusiness(rows[0]??null);setPage("home");setWebsite(rows[0]?.website??"");setKnowledge(rows[0]?.knowledge??null);setSessionReady(true);
