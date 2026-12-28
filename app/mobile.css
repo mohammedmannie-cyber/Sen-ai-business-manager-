@@ -36,3 +36,9 @@
 .nanodoc-result strong{font-size:11px;color:#33415e}
 .nanodoc-result pre{font-size:10px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;max-height:280px;overflow:auto;color:#33415e}
 .nanodoc-footnote{border-top:1px solid #eef0f6;padding-top:9px}
+
+@media(max-width:600px){
+  .sen-inbox-layout{grid-template-columns:minmax(0,1fr)!important}
+  .sen-inbox-list{border-right:0!important;border-bottom:1px solid #e5e7eb;max-height:210px!important;padding:8px!important}
+  .sen-inbox-chat{min-height:390px}
+}
