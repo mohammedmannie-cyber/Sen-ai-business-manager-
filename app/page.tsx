@@ -64,7 +64,10 @@ export default function Home() {
   const [importantMessages,setImportantMessages] = useState<InboxMessage[]>([]);
   const [replyText,setReplyText] = useState("");
   const [inboxLoading,setInboxLoading] = useState(false);
-  const [sendingReply,setSendingReply] = useState(false);\n  const [syncingInbox,setSyncingInbox] = useState(false);\n  const [inboxSyncNotice,setInboxSyncNotice] = useState("");\n    const [pendingOrderCount,setPendingOrderCount] = useState(0);
+  const [sendingReply,setSendingReply] = useState(false);
+  const [syncingInbox,setSyncingInbox] = useState(false);
+  const [inboxSyncNotice,setInboxSyncNotice] = useState("");
+  const [pendingOrderCount,setPendingOrderCount] = useState(0);
 
   useEffect(()=>{ if(!activeBusiness){setPendingOrderCount(0);return;} let alive=true; const refresh=async()=>{const {count,error}=await db.from("business_orders").select("id",{count:"exact",head:true}).eq("business_id",activeBusiness.id).eq("status","pending"); if(alive&&!error)setPendingOrderCount(count??0);}; void refresh(); const timer=setInterval(()=>void refresh(),30000); return ()=>{alive=false;clearInterval(timer);};},[db,activeBusiness?.id]);
 
