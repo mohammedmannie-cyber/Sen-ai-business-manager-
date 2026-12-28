@@ -25,7 +25,10 @@ function renderKnowledgeValue(value: unknown): ReactNode {
 
 function getBusinessImageUrls(knowledge: Record<string, unknown>): string[] { const branch=parseBranch(knowledge.branch); const values=[...(Array.isArray(knowledge.image_urls)?knowledge.image_urls:[]),...(Array.isArray(branch?.image_urls)?branch.image_urls:[]),branch?.image_url,knowledge.image_url]; return [...new Set(values.map(cleanSourceUrl).filter(Boolean))]; }
 
-type Business = { id: string; name: string; business_type: string; website: string | null; knowledge: Record<string, unknown> | null; created_at: string };\ntype ConnectedAccount = { account_id:string; provider:string; account_name:string|null; status:string };\ntype InboxConversation = { id:string; channel:string; customer_name:string|null; status:string; last_message:string|null; updated_at:string; external_account_id:string|null; external_chat_id:string|null };\ntype InboxMessage = { id:string; sender:string; content:string; created_at:string; attachments?:unknown[] };
+type Business = { id: string; name: string; business_type: string; website: string | null; knowledge: Record<string, unknown> | null; created_at: string };
+type ConnectedAccount = { account_id:string; provider:string; account_name:string|null; status:string };
+type InboxConversation = { id:string; channel:string; customer_name:string|null; status:string; last_message:string|null; updated_at:string; external_account_id:string|null; external_chat_id:string|null };
+type InboxMessage = { id:string; sender:string; content:string; created_at:string; attachments?:unknown[] };
 const pages = ["home","inbox","reports","connect","orders","bookings","customers","settings","help","plans","menu"] as const;
 type Page = typeof pages[number];
 const labels: Record<Page,string> = {home:"Home",inbox:"AI Inbox",reports:"Reports",connect:"Connect",orders:"Orders",bookings:"Reservations",customers:"Customers",settings:"Settings",help:"Help & Support",plans:"Upgrade plan",menu:"Menu"};
@@ -50,7 +53,14 @@ export default function Home() {
   const [message,setMessage] = useState("");
   const [error,setError] = useState("");
   const [connectBusy,setConnectBusy] = useState<string|null>(null);
-  const [connectNotice,setConnectNotice] = useState("");\n  const [connectedAccounts,setConnectedAccounts] = useState<ConnectedAccount[]>([]);\n  const [inboxConversations,setInboxConversations] = useState<InboxConversation[]>([]);\n  const [selectedConversationId,setSelectedConversationId] = useState("");\n  const [inboxMessages,setInboxMessages] = useState<InboxMessage[]>([]);\n  const [replyText,setReplyText] = useState("");\n  const [inboxLoading,setInboxLoading] = useState(false);\n  const [sendingReply,setSendingReply] = useState(false);
+  const [connectNotice,setConnectNotice] = useState("");
+  const [connectedAccounts,setConnectedAccounts] = useState<ConnectedAccount[]>([]);
+  const [inboxConversations,setInboxConversations] = useState<InboxConversation[]>([]);
+  const [selectedConversationId,setSelectedConversationId] = useState("");
+  const [inboxMessages,setInboxMessages] = useState<InboxMessage[]>([]);
+  const [replyText,setReplyText] = useState("");
+  const [inboxLoading,setInboxLoading] = useState(false);
+  const [sendingReply,setSendingReply] = useState(false);
 
   async function loadBusinesses() {
     const {data:{user},error:authError}=await db.auth.getUser();
@@ -125,10 +135,69 @@ export default function Home() {
     finally{setAnalysisBusy(false);}
   }
 
-  async function loadConnectedAccounts(businessId:string) {\n    const {data,error:queryError}=await db.from("connected_accounts").select("account_id,provider,account_name,status").eq("business_id",businessId).order("created_at",{ascending:true});\n    if(queryError){setError(queryError.message);return;}\n    setConnectedAccounts((data??[]) as ConnectedAccount[]);\n  }\n\n  async function loadInboxMessages(conversationId:string) {\n    const {data,error:queryError}=await db.from("business_messages").select("id,sender,content,created_at,attachments").eq("conversation_id",conversationId).order("created_at",{ascending:true}).limit(200);\n    if(queryError){setError(queryError.message);return;}\n    setInboxMessages((data??[]) as InboxMessage[]);\n  }\n\n  async function refreshInbox() {\n    if(!activeBusiness)return;\n    const {data,error:queryError}=await db.from("business_conversations").select("id,channel,customer_name,status,last_message,updated_at,external_account_id,external_chat_id").eq("business_id",activeBusiness.id).order("updated_at",{ascending:false}).limit(100);\n    if(queryError){setError(queryError.message);return;}\n    const rows=(data??[]) as InboxConversation[];setInboxConversations(rows);\n    const chosen=selectedConversationId&&rows.some(row=>row.id===selectedConversationId)?selectedConversationId:(rows[0]?.id??"");\n    if(chosen!==selectedConversationId)setSelectedConversationId(chosen);\n    if(chosen)await loadInboxMessages(chosen);else setInboxMessages([]);\n  }\n\n  async function sendInboxReply() {\n    if(!selectedConversationId||!replyText.trim())return;\n    setSendingReply(true);setError("");\n    try{\n      const {data,error:invokeError}=await db.functions.invoke("send-customer-message",{body:{conversationId:selectedConversationId,message:replyText.trim()}});\n      if(invokeError){let detail:any=null;try{detail=await invokeError.context?.json?.()}catch{};throw new Error(detail?.error||invokeError.message||"Message could not be sent.");}\n      if(data?.error)throw new Error(String(data.error));\n      setReplyText("");await refreshInbox();\n    }catch(err){setError(err instanceof Error?err.message:"Message could not be sent.");}\n    finally{setSendingReply(false);}\n  }\n\n  useEffect(()=>{\n    if(!sessionReady||!userEmail||typeof window==="undefined")return;\n    const params=new URLSearchParams(window.location.search);\n    if(params.get("unipile_callback")!=="1")return;\n    const accountId=params.get("account_id")||"";const state=params.get("state")||"";\n    if(!accountId||!state){setError("Unipile did not return the account details. Please try connecting again.");params.delete("unipile_callback");window.history.replaceState({}, "", window.location.pathname+"?page=connect");return;}\n    let active=true;\n    (async()=>{\n      const {data,error:invokeError}=await db.functions.invoke("unipile-account-callback",{body:{account_id:accountId,state}});\n      if(!active)return;\n      if(invokeError||data?.error){let detail:any=null;try{detail=await invokeError?.context?.json?.()}catch{};setError(detail?.error||data?.error||invokeError?.message||"Could not save the connected account.");}\n      else{setConnectNotice("Account connected successfully.");const selectedBusinessId=state.split(":")[1];const business=businesses.find(item=>item.id===selectedBusinessId);if(business)setActiveBusiness(business);await loadConnectedAccounts(selectedBusinessId);}\n      window.history.replaceState({}, "", window.location.pathname+"?page=connect");\n    })();\n    return()=>{active=false;};\n  },[sessionReady,userEmail]);\n\n  useEffect(()=>{\n    if(page!=="inbox"||!activeBusiness)return;\n    void refreshInbox();\n    const timer=window.setInterval(()=>{void refreshInbox();},5000);\n    return()=>window.clearInterval(timer);\n  },[page,activeBusiness?.id,selectedConversationId]);\n\n  async function startConnect(provider:string) {
+  async function loadConnectedAccounts(businessId:string) {
+    const {data,error:queryError}=await db.from("connected_accounts").select("account_id,provider,account_name,status").eq("business_id",businessId).order("created_at",{ascending:true});
+    if(queryError){setError(queryError.message);return;}
+    setConnectedAccounts((data??[]) as ConnectedAccount[]);
+  }
+
+  async function loadInboxMessages(conversationId:string) {
+    const {data,error:queryError}=await db.from("business_messages").select("id,sender,content,created_at,attachments").eq("conversation_id",conversationId).order("created_at",{ascending:true}).limit(200);
+    if(queryError){setError(queryError.message);return;}
+    setInboxMessages((data??[]) as InboxMessage[]);
+  }
+
+  async function refreshInbox() {
+    if(!activeBusiness)return;
+    const {data,error:queryError}=await db.from("business_conversations").select("id,channel,customer_name,status,last_message,updated_at,external_account_id,external_chat_id").eq("business_id",activeBusiness.id).order("updated_at",{ascending:false}).limit(100);
+    if(queryError){setError(queryError.message);return;}
+    const rows=(data??[]) as InboxConversation[];setInboxConversations(rows);
+    const chosen=selectedConversationId&&rows.some(row=>row.id===selectedConversationId)?selectedConversationId:(rows[0]?.id??"");
+    if(chosen!==selectedConversationId)setSelectedConversationId(chosen);
+    if(chosen)await loadInboxMessages(chosen);else setInboxMessages([]);
+  }
+
+  async function sendInboxReply() {
+    if(!selectedConversationId||!replyText.trim())return;
+    setSendingReply(true);setError("");
+    try{
+      const {data,error:invokeError}=await db.functions.invoke("send-customer-message",{body:{conversationId:selectedConversationId,message:replyText.trim()}});
+      if(invokeError){let detail:any=null;try{detail=await invokeError.context?.json?.()}catch{};throw new Error(detail?.error||invokeError.message||"Message could not be sent.");}
+      if(data?.error)throw new Error(String(data.error));
+      setReplyText("");await refreshInbox();
+    }catch(err){setError(err instanceof Error?err.message:"Message could not be sent.");}
+    finally{setSendingReply(false);}
+  }
+
+  useEffect(()=>{
+    if(!sessionReady||!userEmail||typeof window==="undefined")return;
+    const params=new URLSearchParams(window.location.search);
+    if(params.get("unipile_callback")!=="1")return;
+    const accountId=params.get("account_id")||"";const state=params.get("state")||"";
+    if(!accountId||!state){setError("Unipile did not return the account details. Please try connecting again.");params.delete("unipile_callback");window.history.replaceState({}, "", window.location.pathname+"?page=connect");return;}
+    let active=true;
+    (async()=>{
+      const {data,error:invokeError}=await db.functions.invoke("unipile-account-callback",{body:{account_id:accountId,state}});
+      if(!active)return;
+      if(invokeError||data?.error){let detail:any=null;try{detail=await invokeError?.context?.json?.()}catch{};setError(detail?.error||data?.error||invokeError?.message||"Could not save the connected account.");}
+      else{setConnectNotice("Account connected successfully.");const selectedBusinessId=state.split(":")[1];const business=businesses.find(item=>item.id===selectedBusinessId);if(business)setActiveBusiness(business);await loadConnectedAccounts(selectedBusinessId);}
+      window.history.replaceState({}, "", window.location.pathname+"?page=connect");
+    })();
+    return()=>{active=false;};
+  },[sessionReady,userEmail]);
+
+  useEffect(()=>{
+    if(page!=="inbox"||!activeBusiness)return;
+    void refreshInbox();
+    const timer=window.setInterval(()=>{void refreshInbox();},5000);
+    return()=>window.clearInterval(timer);
+  },[page,activeBusiness?.id,selectedConversationId]);
+
+  async function startConnect(provider:string) {
     setConnectBusy(provider);setConnectNotice("");setError("");
     try {
-      if(!activeBusiness)throw new Error("Create or select a business before connecting an account.");\n      const {data,error:invokeError}=await db.functions.invoke("unipile-connect-link",{body:{provider,businessId:activeBusiness.id}});
+      if(!activeBusiness)throw new Error("Create or select a business before connecting an account.");
+      const {data,error:invokeError}=await db.functions.invoke("unipile-connect-link",{body:{provider,businessId:activeBusiness.id}});
       if(invokeError) {
         let details: any = null;
         try { details = await invokeError.context?.json?.(); } catch {}
