@@ -23,8 +23,8 @@ export default function OrdersManager({businessId}:{businessId:string}) {
   useEffect(()=>{void load();},[load]);
   async function approve(order:Order){
     setBusy(order.id);setNotice("");setError("");
-    const {error}=await db.from("business_orders").update({status:"approved",updated_at:new Date().toISOString()}).eq("id",order.id).eq("business_id",businessId).eq("status","pending");
-    if(error)setError(error.message);else {setNotice("Order approved.");await load();}
+    const {error}=await db.from("business_orders").update({status:"confirmed",updated_at:new Date().toISOString()}).eq("id",order.id).eq("business_id",businessId).eq("status","pending");
+    if(error)setError(error.message);else {setNotice("Order approved and marked confirmed.");await load();}
     setBusy(null);
   }
   return <section style={{display:"grid",gap:14}}>
