@@ -73,3 +73,30 @@
   .sen-chat-composer{position:sticky;bottom:0;background:#f7f8fa;padding:5px 0;align-items:center!important}
   .sen-chat-composer textarea{min-height:44px!important}
 }
+
+
+/* Full-screen WhatsApp-like Unit Box */
+.sen-app-inbox{width:100%;max-width:none;min-height:100dvh;padding-bottom:calc(76px + env(safe-area-inset-bottom));background:#fff}
+.sen-app-inbox .sen-header{width:100%;padding-left:clamp(14px,3vw,30px);padding-right:clamp(14px,3vw,30px)}
+.sen-app-inbox .sen-main{width:100%;max-width:none;padding:0;gap:0}
+.sen-app-inbox .sen-page{width:100%;max-width:none;gap:0}
+.sen-app-inbox .sen-page>.sen-card{width:100%;max-width:none;min-height:calc(100dvh - 145px);padding:0;border-radius:0;background:#fff}
+.sen-inbox-codebar{height:48px;padding:5px 14px;display:flex;align-items:center;justify-content:center;gap:12px;background:#075e54;color:#fff}
+.sen-inbox-codebar strong{font-size:16px;letter-spacing:2px}
+.sen-inbox-codebar button{padding:6px 10px!important;background:#128c7e!important;color:#fff!important;font-size:11px!important;border-radius:8px!important}
+.sen-important-drawer{padding:7px 14px;border-bottom:1px solid #e6ebee;background:#fff}
+.sen-important-drawer summary{font-size:12px;font-weight:700;color:#52616b;cursor:pointer}
+.sen-app-inbox .sen-inbox-layout{width:100%;min-height:calc(100dvh - 250px)!important;border:0!important;border-radius:0!important}
+.sen-app-inbox .sen-inbox-list{max-height:calc(100dvh - 250px)!important;background:#fff!important}
+.sen-app-inbox .sen-inbox-chat{background:#efeae2!important}
+.sen-app-inbox .sen-chat-messages{min-height:calc(100dvh - 390px)!important;max-height:none!important}
+.sen-app-inbox .sen-nav{max-width:none;width:100%}
+@media(max-width:600px){
+ .sen-app-inbox .sen-inbox-layout{height:calc(100dvh - 250px)!important;min-height:420px!important}
+ .sen-app-inbox .sen-inbox-list{height:100%;max-height:none!important;overflow-y:auto}
+ .sen-app-inbox .sen-inbox-chat{height:100%;min-height:0!important}
+ .sen-app-inbox .sen-chat-messages{min-height:0!important;max-height:none!important;flex:1}
+ .sen-app-inbox .sen-mobile-chat-open{height:calc(100dvh - 250px)!important}
+ .sen-app-inbox .sen-mobile-chat-open .sen-inbox-chat{height:100%;min-height:0!important}
+ .sen-app-inbox .sen-chat-composer{flex-shrink:0}
+}
