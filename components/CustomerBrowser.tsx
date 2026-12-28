@@ -284,7 +284,7 @@ export default function CustomerBrowser() {
                   <>
                     <div style={{display:"flex",alignItems:"center",gap:10,paddingBottom:12,borderBottom:"1px solid #e5eaf2"}}>
                       {chatBusiness.profile_image_url?<img src={chatBusiness.profile_image_url} alt="" style={{width:42,height:42,borderRadius:"50%",objectFit:"cover"}}/>:<span style={{width:42,height:42,borderRadius:"50%",background:"#eef4ff",display:"grid",placeItems:"center"}}>🏪</span>}
-                      <div><b>{chatBusiness.name}</b><small style={{display:"block",color:"#16803c"}}>SEN AI private chat</small></div>
+                      <div><b>{chatBusiness.name}</b><small style={{display:"block",color:"#16803c"}}>Private chat</small></div>
                     </div>
                     <div style={{height:300,overflowY:"auto",padding:12,margin:"12px 0",borderRadius:12,background:"#efeae2",display:"flex",flexDirection:"column",gap:8}}>
                       {chatMessages.map(item=><div key={item.id} style={{alignSelf:item.sender==="customer"?"flex-end":"flex-start",maxWidth:"88%",padding:"9px 12px",borderRadius:item.sender==="customer"?"13px 13px 4px 13px":"13px 13px 13px 4px",background:item.sender==="customer"?"#d9fdd3":"#fff",color:"#172033",whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{item.content}<small style={{display:"block",opacity:.55,fontSize:10,marginTop:5}}>{new Date(item.created_at).toLocaleString()}</small></div>)}
