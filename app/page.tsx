@@ -64,8 +64,7 @@ export default function Home() {
   const [importantMessages,setImportantMessages] = useState<InboxMessage[]>([]);
   const [replyText,setReplyText] = useState("");
   const [inboxLoading,setInboxLoading] = useState(false);
-  const [sendingReply,setSendingReply] = useState(false);\n  const [syncingInbox,setSyncingInbox] = useState(false);\n  const [inboxSyncNotice,setInboxSyncNotice] = useState("");
-  const [pendingOrderCount,setPendingOrderCount] = useState(0);
+  const [sendingReply,setSendingReply] = useState(false);\n  const [syncingInbox,setSyncingInbox] = useState(false);\n  const [inboxSyncNotice,setInboxSyncNotice] = useState("");\n    const [pendingOrderCount,setPendingOrderCount] = useState(0);
 
   useEffect(()=>{ if(!activeBusiness){setPendingOrderCount(0);return;} let alive=true; const refresh=async()=>{const {count,error}=await db.from("business_orders").select("id",{count:"exact",head:true}).eq("business_id",activeBusiness.id).eq("status","pending"); if(alive&&!error)setPendingOrderCount(count??0);}; void refresh(); const timer=setInterval(()=>void refresh(),30000); return ()=>{alive=false;clearInterval(timer);};},[db,activeBusiness?.id]);
 
@@ -173,7 +172,22 @@ export default function Home() {
     setImportantMessages(current=>next?[{...item,is_important:true},...current.filter(row=>row.id!==item.id)].slice(0,20):current.filter(row=>row.id!==item.id));
   }
 
-  async function syncConnectedInbox() {\n    if(!activeBusiness)return;\n    setSyncingInbox(true);setInboxSyncNotice("");setError("");\n    try{\n      const {data,error:invokeError}=await db.functions.invoke("unipile-inbox-sync",{body:{businessId:activeBusiness.id}});\n      if(invokeError){let detail:any=null;try{detail=await invokeError.context?.json?.()}catch{};throw new Error(detail?.error||invokeError.message||"Could not import connected messages.");}\n      if(data?.error)throw new Error(String(data.error));\n      await refreshInbox();\n      const imported=Number(data?.messages_imported??0);\n      const errors=Array.isArray(data?.errors)?data.errors:[];\n      setInboxSyncNotice(errors.length?`Imported ${imported} messages. Some accounts could not sync: ${errors.join(" · ")}`:`Refresh complete. Imported ${imported} new messages from ${Number(data?.accounts_synced??0)} connected account(s).`);\n    }catch(err){setError(err instanceof Error?err.message:"Could not refresh connected messages.");}\n    finally{setSyncingInbox(false);}\n  }\n\n  async function sendInboxReply() {
+  async function syncConnectedInbox() {
+    if(!activeBusiness)return;
+    setSyncingInbox(true);setInboxSyncNotice("");setError("");
+    try{
+      const {data,error:invokeError}=await db.functions.invoke("unipile-inbox-sync",{body:{businessId:activeBusiness.id}});
+      if(invokeError){let detail:any=null;try{detail=await invokeError.context?.json?.()}catch{};throw new Error(detail?.error||invokeError.message||"Could not import connected messages.");}
+      if(data?.error)throw new Error(String(data.error));
+      await refreshInbox();
+      const imported=Number(data?.messages_imported??0);
+      const errors=Array.isArray(data?.errors)?data.errors:[];
+      setInboxSyncNotice(errors.length? `Imported ${imported} messages. Some accounts could not sync: ${errors.join(" · ")}` : `Refresh complete. Imported ${imported} new messages from ${Number(data?.accounts_synced??0)} connected account(s).`);
+    }catch(err){setError(err instanceof Error?err.message:"Could not refresh connected messages.");}
+    finally{setSyncingInbox(false);}
+  }
+
+  async function sendInboxReply() {
     if(!selectedConversationId||!replyText.trim())return;
     setSendingReply(true);setError("");
     try{
