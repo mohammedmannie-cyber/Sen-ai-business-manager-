@@ -182,6 +182,33 @@ Deno.serve(async (req: Request) => {
       return json({ authorizeUrl: authorize.toString() });
     }
 
+    if (body.action === "channels") {
+      const { data, error } = await admin.from("restream_connections").select("*").eq("business_id", businessId).eq("owner_id", user.id).maybeSingle();
+      if (error) throw error;
+      if (!data) return json({ connected: false, channels: [] });
+      const current = await refreshIfNeeded(admin, data as Record<string, unknown>);
+      const response = await fetch("https://api.restream.io/v2/user/channels", {
+        headers: { Authorization: `Bearer ${String(current.access_token)}`, Accept: "application/json" },
+      });
+      const payload = await response.json().catch(() => ({})) as Record<string, unknown>;
+      if (!response.ok) {
+        const apiError = payload.error as Record<string, unknown> | undefined;
+        throw new Error(String(apiError?.message ?? payload.message ?? "Could not load Restream channels."));
+      }
+      const rawChannels = Array.isArray(payload.channels) ? payload.channels : Array.isArray(payload) ? payload : [];
+      const channels = rawChannels.map((item) => {
+        const channel = item as Record<string, unknown>;
+        return {
+          id: String(channel.id ?? ""),
+          platformId: Number(channel.platformId ?? channel.streamingPlatformId ?? 0),
+          displayName: String(channel.displayName ?? channel.identifier ?? "Connected channel"),
+          channelUrl: String(channel.channelUrl ?? channel.url ?? ""),
+          active: channel.active !== false,
+        };
+      }).filter((channel) => channel.id);
+      return json({ connected: true, channels });
+    }
+
     if (body.action === "status") {
       const { data, error } = await admin.from("restream_connections").select("*").eq("business_id", businessId).eq("owner_id", user.id).maybeSingle();
       if (error) throw error;
