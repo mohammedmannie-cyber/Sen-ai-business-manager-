@@ -127,7 +127,7 @@ export default function Home() {
       const {data:{user},error:userError}=await db.auth.getUser();
       if(userError)throw userError;if(!user)throw new Error("Please log in again.");
       const normalizedWebsite=website.trim()?( /^https?:\/\//i.test(website.trim()) ? website.trim() : "https://"+website.trim() ):null;
-      const {data,error:insertError}=await db.from("businesses").insert({name:businessName.trim(),business_type:businessType.trim(),website:normalizedWebsite,owner_id:user.id}).select("id,name,business_type,website,knowledge,created_at,account_code,profile_image_url").single();
+      const {data,error:insertError}=await db.from("businesses").insert({name:businessName.trim(),business_type:businessType.trim(),website:normalizedWebsite,owner_id:user.id}).select("id,owner_id,name,business_type,website,knowledge,created_at,account_code,profile_image_url").single();
       if(insertError)throw insertError;
       const row=data as Business;setBusinesses(current=>[...current,row]);setActiveBusiness(row);setWebsite(row.website??"");setKnowledge(row.knowledge??null);setBusinessName("");setBusinessType("");setMessage("Business saved successfully.");if(row.website)go("settings");
     } catch(err){setError(err instanceof Error?err.message:"Could not save your business.");}
