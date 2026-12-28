@@ -360,6 +360,6 @@ export default function Home() {
       {error&&<p className="sen-error" role="alert">{error}</p>}{message&&<p className="sen-message" role="status">{message}</p>}
     </main>
     <CustomerBrowser />
-    <nav className="sen-nav">{(["home","inbox","reports","menu"] as Page[]).map((p)=> <button className={page===p?"on":""} key={p} onClick={()=>go(p)}>{p==="home"?"🏠":p==="inbox"?"📥":p==="reports"?"📊":"☰"}<br/>{labels[p]}</button>)}</nav>
+    <nav className="sen-nav">{(["home","inbox","live-streaming","reports","menu"] as Page[]).map((p)=> <button className={page===p?"on":""} key={p} onClick={()=>go(p)}>{p==="home"?"🏠":p==="inbox"?"📥":p==="live-streaming"?"🔴":p==="reports"?"📊":"☰"}<br/>{labels[p]}</button>)}</nav>
   </div>;
 }
