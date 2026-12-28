@@ -89,8 +89,11 @@ export default function Home() {
     setUserEmail(user.email??"");setCurrentUserId(user.id);
     const {data,error:queryError}=await db.from("businesses").select("id,owner_id,name,business_type,website,knowledge,created_at,profile_image_url,account_code").order("created_at",{ascending:true});
     if(queryError){setError(queryError.message);setSessionReady(true);return;}
+    const {data:memberships}=await db.from("business_inbox_members").select("business_id");
+    const memberIds=new Set((memberships??[]).map(item=>item.business_id as string));
     const rows=(data??[]) as Business[];
-    setBusinesses(rows);setActiveBusiness(rows[0]??null);setWebsite(rows[0]?.website??"");setKnowledge(rows[0]?.knowledge??null);setSessionReady(true);
+    rows.sort((a,b)=>Number(memberIds.has(b.id))-Number(memberIds.has(a.id))||Date.parse(a.created_at)-Date.parse(b.created_at));
+    setBusinesses(rows);setActiveBusiness(rows[0]??null);setPage(rows[0]&&rows[0].owner_id!==user.id?"inbox":"home");setWebsite(rows[0]?.website??"");setKnowledge(rows[0]?.knowledge??null);setSessionReady(true);
   }
 
   useEffect(()=> {
