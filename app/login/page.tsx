@@ -4,6 +4,7 @@ import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bot, LoaderCircle, ShieldCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import CustomerBrowser from "@/components/CustomerBrowser";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -72,6 +73,7 @@ export default function LoginPage() {
         </form>
         <div className="auth-security"><ShieldCheck size={16}/> Your account is protected by Supabase authentication.</div>
       </section>
+      <CustomerBrowser />
       <div className="auth-footer">SEN AI Business Manager · Built around your business, under your control.</div>
     </main>
   );
