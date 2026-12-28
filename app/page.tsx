@@ -209,21 +209,6 @@ export default function Home() {
     }
   }
 
-  async function refreshRestreamStatus() {
-    if (!activeBusiness) return;
-    const { data, error: invokeError } = await db.functions.invoke("restream-oauth", {
-      body: { action: "status", businessId: activeBusiness.id },
-    });
-    if (invokeError) {
-      setRestreamStatusMessage(invokeError.message || "Could not check Restream status.");
-      setRestreamConnected(false);
-      return;
-    }
-    setRestreamConnected(data?.connected === true);
-    setRestreamScopes(Array.isArray(data?.scopes) ? data.scopes.map(String) : []);
-    setRestreamStatusMessage(data?.error ? String(data.error) : "");
-  }
-
   async function connectRestream() {
     if (!activeBusiness) return;
     setRestreamBusy(true);
