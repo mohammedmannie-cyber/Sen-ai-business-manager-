@@ -57,7 +57,8 @@ export default function StoreManager({ businessId, onClose }: { businessId: stri
       const { error: photoError } = await db.from("businesses").update({ name: shopName.trim(), profile_image_url: photo.trim() || null }).eq("id", businessId);
       if (!shopName.trim()) throw new Error("Enter your shop name.");
       if (photoError) throw photoError;
-      setNotice("Shop profile saved.");\n      onClose?.();
+      setNotice("Shop profile saved.");
+      onClose?.();
     } catch (e) { setError(e instanceof Error ? e.message : "Could not save profile."); }
     finally { setBusy(false); }
   }
