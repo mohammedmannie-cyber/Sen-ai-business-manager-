@@ -147,10 +147,17 @@ export default function CustomerBrowser() {
 
   useEffect(() => {
     if (!chatConversationId || !chatToken) return;
-    void refreshAccountChat();
-    const timer = window.setInterval(() => { void refreshAccountChat(); }, 4000);
-    return () => window.clearInterval(timer);
-  }, [chatConversationId, chatToken]);
+    let alive = true;
+    const refresh = async () => {
+      const { data, error: requestError } = await db.functions.invoke("business-chat", {
+        body: { action: "messages", conversation_id: chatConversationId, access_token: chatToken }
+      });
+      if (alive && !requestError && !data?.error) setChatMessages((data?.messages ?? []) as ChatMessage[]);
+    };
+    void refresh();
+    const timer = window.setInterval(() => { void refresh(); }, 4000);
+    return () => { alive = false; window.clearInterval(timer); };
+  }, [db, chatConversationId, chatToken]);
 
   async function search(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
