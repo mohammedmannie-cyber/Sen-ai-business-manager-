@@ -18,6 +18,7 @@ type ShopProduct = {
   price: number | string;
   currency_code: string;
   image_url: string | null;
+  image_urls?: string[];
 };
 type ShopDetail = {
   business_id: string;
@@ -32,6 +33,19 @@ type ShopDetail = {
   currency_code: string;
   products: ShopProduct[];
 };
+
+function ProductTile({ product, currency, quantity, onChangeQuantity }: { product: ShopProduct; currency: string; quantity: number; onChangeQuantity: (delta: number) => void }) {
+  const [photoIndex, setPhotoIndex] = useState(0);
+  const photos = (product.image_urls?.length ? product.image_urls : product.image_url ? [product.image_url] : []).slice(0, 10);
+  const currentPhoto = photos[photoIndex] || photos[0];
+  const money = (value: number | string, code: string) => new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(Number(value)) + " " + code;
+  return <article style={{ border: "1px solid #e5eaf2", borderRadius: 12, overflow: "hidden" }}>
+    {currentPhoto ? <div style={{position:"relative"}}><img src={currentPhoto} alt={product.name} style={{ width: "100%", height: 150, objectFit: "cover" }} />
+      {photos.length > 1 && <><button type="button" aria-label="Previous product photo" onClick={()=>setPhotoIndex(i=>(i-1+photos.length)%photos.length)} style={{position:"absolute",left:6,top:"45%",border:0,borderRadius:99,background:"#111a",color:"#fff",padding:"5px 9px"}}>‹</button><button type="button" aria-label="Next product photo" onClick={()=>setPhotoIndex(i=>(i+1)%photos.length)} style={{position:"absolute",right:6,top:"45%",border:0,borderRadius:99,background:"#111a",color:"#fff",padding:"5px 9px"}}>›</button><small style={{position:"absolute",bottom:5,right:6,background:"#111a",color:"#fff",padding:"2px 6px",borderRadius:8}}>{photoIndex+1}/{photos.length}</small></>}</div> : <div style={{ height: 70, background: "#f1f5f9", display: "grid", placeItems: "center", fontSize: 26 }}>🛍️</div>}
+    {photos.length>1 && <div style={{display:"flex",gap:4,padding:"5px 6px",overflowX:"auto"}}>{photos.map((url,i)=><button type="button" key={url} onClick={()=>setPhotoIndex(i)} aria-label={`Show photo ${i+1}`} style={{padding:0,border:i===photoIndex?"2px solid #1457e8":"1px solid #ddd",borderRadius:5,background:"white",flex:"0 0 auto"}}><img src={url} alt="" style={{width:32,height:32,objectFit:"cover",display:"block",borderRadius:4}}/></button>)}</div>}
+    <div style={{ padding: 10 }}><b style={{ display: "block" }}>{product.name}</b><small style={{ color: "#667085" }}>{product.description}</small><strong style={{ display: "block", marginTop: 7, color: "#1457e8" }}>{money(product.price, product.currency_code || currency)}</strong><div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 9 }}><button type="button" aria-label={"Remove one " + product.name} onClick={() => onChangeQuantity(-1)} style={{ border: "1px solid #dbe2ef", borderRadius: 8, padding: "4px 10px", background: "#fff" }}>−</button><b>{quantity}</b><button type="button" aria-label={"Add one " + product.name} onClick={() => onChangeQuantity(1)} style={{ border: 0, borderRadius: 8, padding: "4px 10px", background: "#1457e8", color: "#fff" }}>+</button></div></div>
+  </article>;
+}
 
 export default function CustomerBrowser() {
   const db = createClient();
@@ -152,10 +166,7 @@ export default function CustomerBrowser() {
                 {orderMessage && <p role="status" style={{ padding: 12, borderRadius: 12, background: "#ecfdf3", color: "#027a48" }}>{orderMessage}</p>}
                 {error && <p role="alert" style={{ color: "#b42318", fontSize: 13 }}>{error}</p>}
                 {selected.products.length === 0 ? <p style={{ color: "#667085" }}>This shop has not added available products yet.</p> : <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 10 }}>
-                  {selected.products.map(product => <article key={product.id} style={{ border: "1px solid #e5eaf2", borderRadius: 12, overflow: "hidden" }}>
-                    {product.image_url ? <img src={product.image_url} alt={product.name} style={{ width: "100%", height: 112, objectFit: "cover" }} /> : <div style={{ height: 70, background: "#f1f5f9", display: "grid", placeItems: "center", fontSize: 26 }}>🛍️</div>}
-                    <div style={{ padding: 10 }}><b style={{ display: "block" }}>{product.name}</b><small style={{ color: "#667085" }}>{product.description}</small><strong style={{ display: "block", marginTop: 7, color: "#1457e8" }}>{money(product.price, product.currency_code || selected.currency_code)}</strong><div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 9 }}><button type="button" aria-label={"Remove one " + product.name} onClick={() => changeQuantity(product.id, -1)} style={{ border: "1px solid #dbe2ef", borderRadius: 8, padding: "4px 10px", background: "#fff" }}>−</button><b>{cart[product.id] || 0}</b><button type="button" aria-label={"Add one " + product.name} onClick={() => changeQuantity(product.id, 1)} style={{ border: 0, borderRadius: 8, padding: "4px 10px", background: "#1457e8", color: "#fff" }}>+</button></div></div>
-                  </article>)}
+                  {selected.products.map(product => <ProductTile key={product.id} product={product} currency={selected.currency_code} quantity={cart[product.id] || 0} onChangeQuantity={delta => changeQuantity(product.id, delta)} />)}
                 </div>}
                 {cartProducts.length > 0 && <section style={{ marginTop: 16, padding: 14, border: "1px solid #dbe2ef", borderRadius: 14 }}>
                   <h3 style={{ margin: "0 0 8px" }}>🛒 Your cart ({cartProducts.reduce((n, p) => n + (cart[p.id] || 0), 0)})</h3>
