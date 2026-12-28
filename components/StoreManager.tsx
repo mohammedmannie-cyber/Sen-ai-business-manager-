@@ -26,7 +26,22 @@ export default function StoreManager({ businessId }: { businessId: string }) {
     setPhoto(b.data?.profile_image_url || "");
   }
   useEffect(() => { void load(); }, [businessId]);
-  async function uploadImage(file: File, purpose: "shop" | "product") {\n    setBusy(true); setNotice(""); setError("");\n    try {\n      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) throw new Error("Choose a JPG, PNG, or WEBP image.");\n      if (file.size > 5 * 1024 * 1024) throw new Error("Image must be 5 MB or smaller.");\n      const ext = file.type === "image/jpeg" ? "jpg" : file.type === "image/png" ? "png" : "webp";\n      const path = `${businessId}/${purpose}-${crypto.randomUUID()}.${ext}`;\n      const { error: uploadError } = await db.storage.from("sen-ai-shop-images").upload(path, file, { contentType: file.type, cacheControl: "3600" });\n      if (uploadError) throw uploadError;\n      const { data } = db.storage.from("sen-ai-shop-images").getPublicUrl(path);\n      if (purpose === "shop") setPhoto(data.publicUrl); else setDraft(current => ({ ...current, image_url: data.publicUrl }));\n      setNotice(purpose === "shop" ? "Shop image uploaded. Save the profile to apply it." : "Product image uploaded. Add the product to save it.");\n    } catch (e) { setError(e instanceof Error ? e.message : "Image upload failed."); }\n    finally { setBusy(false); }\n  }\n  async function saveProfile(e: FormEvent) {
+  async function uploadImage(file: File, purpose: "shop" | "product") {
+    setBusy(true); setNotice(""); setError("");
+    try {
+      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) throw new Error("Choose a JPG, PNG, or WEBP image.");
+      if (file.size > 5 * 1024 * 1024) throw new Error("Image must be 5 MB or smaller.");
+      const ext = file.type === "image/jpeg" ? "jpg" : file.type === "image/png" ? "png" : "webp";
+      const path = `${businessId}/${purpose}-${crypto.randomUUID()}.${ext}`;
+      const { error: uploadError } = await db.storage.from("sen-ai-shop-images").upload(path, file, { contentType: file.type, cacheControl: "3600" });
+      if (uploadError) throw uploadError;
+      const { data } = db.storage.from("sen-ai-shop-images").getPublicUrl(path);
+      if (purpose === "shop") setPhoto(data.publicUrl); else setDraft(current => ({ ...current, image_url: data.publicUrl }));
+      setNotice(purpose === "shop" ? "Shop image uploaded. Save the profile to apply it." : "Product image uploaded. Add the product to save it.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Image upload failed."); }
+    finally { setBusy(false); }
+  }
+  async function saveProfile(e: FormEvent) {
     e.preventDefault(); setBusy(true); setNotice(""); setError("");
     try {
       const { error: profileError } = await db.from("business_profiles").upsert({ business_id: businessId, store_description: profile.store_description, address: profile.address, city: profile.city, phone: profile.phone, currency_code: profile.currency_code.toUpperCase(), store_enabled: profile.store_enabled }, { onConflict: "business_id" });
@@ -44,7 +59,7 @@ export default function StoreManager({ businessId }: { businessId: string }) {
       if (!draft.name.trim() || !Number.isFinite(price) || price < 0) throw new Error("Enter a product name and a valid price.");
       const { error: insertError } = await db.from("business_products").insert({ business_id: businessId, name: draft.name.trim(), description: draft.description.trim(), price, currency_code: draft.currency_code.toUpperCase(), image_url: draft.image_url.trim() || null, is_active: true });
       if (insertError) throw insertError;
-      setDraft({ name: "", description: "", price: "", currency_code: profile.currency_code || "XOF", image_url: "" });
+      setDraft({ name: "", description: "", price: "", currency_code: profile.currency_code || "XOF", image_url: "", image_urls: [] });
       await load(); setNotice("Product added to your shop.");
     } catch (e) { setError(e instanceof Error ? e.message : "Could not add product."); }
     finally { setBusy(false); }
