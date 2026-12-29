@@ -86,9 +86,9 @@ Deno.serve(async (req) => {
     const existingLon = business.shop_longitude;
     if (existingLat !== null && existingLon !== null) {
       const distance = distanceMeters(Number(existingLat), Number(existingLon), latitude, longitude);
-      if (distance > 100) {
+      if (distance > 100 && business.shop_verification_status !== "location_change_verification_required") {
         await admin.from("businesses").update({ shop_verification_status: "location_change_verification_required", shop_verified_at: null }).eq("id", businessId);
-        return json(409, { error: "This capture is more than 100 metres from the registered shop location. Location change verification is required.", distance_m: Math.round(distance) });
+        return json(409, { error: "This capture is more than 100 metres from the registered shop location. Location change verification is required. Submit a fresh capture for the new location.", distance_m: Math.round(distance) });
       }
     }
 
