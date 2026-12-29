@@ -65,6 +65,7 @@ export default function StoreManager({ businessId, onClose }: { businessId: stri
       const context = canvas.getContext("2d");
       if (!context) throw new Error("Camera capture failed.");
       context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const capturedAt = new Date().toISOString();
       const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error("Could not process camera photo.")), "image/jpeg", 0.88));
       if (cameraMode === "profile") {
         const imageBase64 = await new Promise<string>((resolve, reject) => {
@@ -98,7 +99,7 @@ export default function StoreManager({ businessId, onClose }: { businessId: stri
       const { data, error: invokeError } = await db.functions.invoke("shop-verification", { body: {
         action: "submit", business_id: businessId, image_base64: base64,
         latitude: position.coords.latitude, longitude: position.coords.longitude,
-        accuracy_m: position.coords.accuracy, captured_at: new Date().toISOString()
+        accuracy_m: position.coords.accuracy, captured_at: capturedAt
       }});
       if (invokeError) {
         let detail: any = null; try { detail = await invokeError.context?.json?.(); } catch {}
