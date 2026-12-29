@@ -19,7 +19,8 @@ export default function StoreManager({ businessId, onClose }: { businessId: stri
   const [error, setError] = useState("");
   const [profileCameraOpen, setProfileCameraOpen] = useState(false);
   const [verificationCameraOpen, setVerificationCameraOpen] = useState(false);
-  const [verificationStatus, setVerificationStatus] = useState("pending_verification");\n  const [identityStatus, setIdentityStatus] = useState("not_started");
+  const [verificationStatus, setVerificationStatus] = useState("pending_verification");
+  const [identityStatus, setIdentityStatus] = useState("not_started");
   async function load() {
     setError("");
     const [p, prods, b] = await Promise.all([
