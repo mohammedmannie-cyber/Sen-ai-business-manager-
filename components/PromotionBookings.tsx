@@ -20,7 +20,8 @@ export default function PromotionBookings({businessId}:{businessId:string}) {
   const [contactName,setContactName]=useState("");
   const [phone,setPhone]=useState("");
   const [notes,setNotes]=useState("");
-  const [bookings,setBookings]=useState<Booking[]>([]);\n  const [isAdmin,setIsAdmin]=useState(false);
+  const [bookings,setBookings]=useState<Booking[]>([]);
+  const [isAdmin,setIsAdmin]=useState(false);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [success,setSuccess]=useState("");
