@@ -59,6 +59,15 @@ Deno.serve(async(req:Request)=>{
    // Once reviewed, the queue no longer issues signed evidence links. Private originals remain backend-only for retention policy.
    return json({reviewed:true,status:body.decision,documentPath:docPath});
  }
+ if(body.action==="owner_document"){
+   if(!uuid.test(body.businessId??""))return json({error:"Shop ID invalid."},400);
+   const {data:b,error:be}=await sc.from("businesses").select("id,owner_id,identity_verification_status,identity_verification_document_path,account_code,name,identity_verified_at").eq("id",body.businessId).maybeSingle();
+   if(be||!b||b.owner_id!==user.id)return json({error:"Shop not found or access denied."},404);
+   if(b.identity_verification_status!=="verified"||!b.identity_verification_document_path)return json({error:"The verification file is available only after approval."},403);
+   const {data:doc,error:de}=await sc.storage.from("identity-verification-documents").createSignedUrl(b.identity_verification_document_path,60,{download:"SEN-AI-Verification-Record.pdf"});
+   if(de||!doc?.signedUrl)return json({error:"Could not prepare the private verification file."},500);
+   return json({url:doc.signedUrl,accountCode:b.account_code,shopName:b.name,verifiedAt:b.identity_verified_at});
+ }
  if(body.action==="admin_document"){
    if(!admin(user))return json({error:"Admin access required."},403);
    if(!uuid.test(body.caseId??""))return json({error:"Case ID invalid."},400);
