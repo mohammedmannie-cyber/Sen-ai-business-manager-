@@ -100,3 +100,18 @@
  .sen-app-inbox .sen-mobile-chat-open .sen-inbox-chat{height:100%;min-height:0!important}
  .sen-app-inbox .sen-chat-composer{flex-shrink:0}
 }
+
+/* Approved provider Connect screen */
+.sen-connect-accounts{padding:20px 16px 24px;border-radius:24px;background:#fff}
+.sen-connect-accounts h1{font-size:22px;letter-spacing:-.4px;margin:0 0 6px;color:#10183d}
+.sen-connect-accounts>p{font-size:14px;color:#5b6b70;margin:0 0 12px;line-height:1.5}
+.sen-connect-provider-list{display:grid}
+.sen-connect-provider{display:flex;align-items:center;gap:12px;min-height:76px;padding:10px 0;border-bottom:1px solid #e8eaff}
+.sen-connect-provider:last-child{border-bottom:0}
+.sen-connect-provider-mark{width:56px;height:56px;flex:0 0 56px;border-radius:17px;color:#fff;display:grid;place-items:center;font-size:21px;font-weight:700}
+.sen-connect-provider strong{flex:1;min-width:0;font-size:17px;color:#10183d;line-height:1.3}
+.sen-connect-provider strong small{font-size:13px;font-weight:400;color:#5b6b70}
+.sen-connect-provider button{min-width:112px!important;min-height:52px!important;border-radius:20px!important;background:#1557ff!important;color:#fff!important;font-size:14px!important;padding:12px 18px!important;opacity:1!important}
+.sen-connect-provider button:disabled{opacity:1!important;color:#fff!important;cursor:not-allowed}
+.sen-connect-accounts .sen-connect-note{font-size:11px;color:#6b7280;margin:12px 0 0}
+@media(max-width:360px){.sen-connect-provider{gap:9px}.sen-connect-provider-mark{width:48px;height:48px;flex-basis:48px}.sen-connect-provider strong{font-size:15px}.sen-connect-provider button{min-width:88px!important;padding:10px 12px!important}}
