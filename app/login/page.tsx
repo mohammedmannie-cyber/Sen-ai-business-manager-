@@ -98,7 +98,7 @@ export default function LoginPage() {
           {mode === "login" && <div className="auth-forgot">Password protected · Secure sign in</div>}
           {error && <div className="auth-error" role="alert">{error}</div>}
           {message && <div className="auth-message" role="status">{message}</div>}
-          <button className="auth-submit auth-submit-premium" type="submit" disabled={busy}>{busy ? <LoaderCircle className="spin" size={18}/> : <ArrowRightToLine size={20/>}{busy ? "Please wait..." : mode === "login" ? "Sign in" : "Create account"}</button>
+          <button className="auth-submit auth-submit-premium" type="submit" disabled={busy}>{busy ? <LoaderCircle className="spin" size={18}/> : <ArrowRightToLine size={20}/>{busy ? "Please wait..." : mode === "login" ? "Sign in" : "Create account"}</button>
         </form>
         <div className="auth-security auth-security-premium"><ShieldCheck size={16}/> Your account is protected by secure authentication.</div>
         <div className="auth-create-cta"><UserRoundPlus size={18}/> {mode === "login" ? "New to SEN AI? Create your account above." : "Already have an account? Sign in above."}</div>
