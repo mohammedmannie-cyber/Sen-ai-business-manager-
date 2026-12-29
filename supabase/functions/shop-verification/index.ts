@@ -38,6 +38,30 @@ Deno.serve(async (req) => {
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return json(400, { error: "Invalid request body." }); }
 
+  if (body.action === "profile") {
+    const businessId = String(body.business_id || "");
+    const image = String(body.image_base64 || "");
+    if (!/^[0-9a-f-]{36}$/i.test(businessId)) return json(400, { error: "Invalid shop." });
+    if (!/^data:image\\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(image) || image.length > 7_000_000) return json(400, { error: "A camera JPEG is required (maximum 5 MB)." });
+    const { data: business, error: businessError } = await admin.from("businesses").select("id,owner_id").eq("id", businessId).maybeSingle();
+    if (businessError || !business) return json(404, { error: "Shop not found." });
+    if (business.owner_id !== auth.user.id) return json(403, { error: "You are not the owner of this shop." });
+    let bytes: Uint8Array;
+    try { bytes = Uint8Array.from(atob(image.slice("data:image/jpeg;base64,".length)), ch => ch.charCodeAt(0)); }
+    catch { return json(400, { error: "Camera photo could not be decoded." }); }
+    if (bytes.byteLength < 1000 || bytes.byteLength > 5 * 1024 * 1024) return json(400, { error: "Photo must be between 1 KB and 5 MB." });
+    const path = auth.user.id + "/shop-" + businessId + "-" + crypto.randomUUID() + ".jpg";
+    const { error: uploadError } = await admin.storage.from("business-avatars").upload(path, bytes, { contentType: "image/jpeg", cacheControl: "3600", upsert: false });
+    if (uploadError) return json(500, { error: "Could not securely save the camera photo." });
+    const { data: publicData } = admin.storage.from("business-avatars").getPublicUrl(path);
+    const { error: updateError } = await admin.from("businesses").update({ profile_image_url: publicData.publicUrl }).eq("id", businessId);
+    if (updateError) {
+      await admin.storage.from("business-avatars").remove([path]);
+      return json(500, { error: "Could not update the shop profile picture." });
+    }
+    return json(200, { ok: true, profile_image_url: publicData.publicUrl });
+  }
+
   if (body.action === "submit") {
     const businessId = String(body.business_id || "");
     const latitude = Number(body.latitude);
