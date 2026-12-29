@@ -46,5 +46,5 @@ export default function ShopVerificationAdmin() {
       <p style={{margin:0}}>Captured: {new Date(item.captured_at).toLocaleString()} · Submitted: {new Date(item.submitted_at).toLocaleString()}</p>
       <div style={{display:"flex",gap:10,flexWrap:"wrap"}}><button className="sen-primary" type="button" disabled={busy||!item.photo_url} onClick={()=>void review(item,"approved")}>Approve verification</button><button type="button" disabled={busy} onClick={()=>void review(item,"rejected")}>Reject photo</button></div>
     </article>)}
-  </section><IdentityVerificationAdmin/>;
+  </section><IdentityVerificationAdmin/></>;
 }
