@@ -43,7 +43,7 @@ export default function SocialAccountConnections({
   const refresh = useCallback(async () => {
     if (!businessId) return;
     const { data, error: invokeError } = await db.functions.invoke("unipile-connection-management", {
-      body: { action: "list", business_id: businessId },
+      body: { action: "list", ...(isAdmin ? {} : { business_id: businessId }) },
     });
     if (invokeError) throw new Error(invokeError.message || "Could not load connection requests.");
     if (data?.error) throw new Error(String(data.error));
@@ -126,7 +126,7 @@ export default function SocialAccountConnections({
             <strong>{label}{row.account_name ? " · " + row.account_name : ""}</strong>
             <span style={{ fontSize: 12, color: row.status === "connected" ? "#22c55e" : row.status === "pending" ? "#eab308" : "#9ca3af" }}>{statusLabels[row.status]}</span>
           </div>
-          <small style={{ color: "#9ca3af" }}>Requested {new Date(row.requested_at).toLocaleString()}</small>
+          <small style={{ color: "#9ca3af" }}>Requested {new Date(row.requested_at).toLocaleString()}</small>{isAdmin && <small style={{ color: "#9ca3af", overflowWrap: "anywhere" }}>Business workspace: {row.business_id} · Owner: {row.owner_id}</small>}
           {row.review_note && <small>Admin note: {row.review_note}</small>}
           {row.last_error && <small className="sen-error">{row.last_error}</small>}
           {isAdmin && row.status === "pending" && <div style={{ display: "flex", gap: 8 }}>
