@@ -114,26 +114,25 @@ export default function StoreManager({ businessId, onClose }: { businessId: stri
     } catch (e) { setCameraError(e instanceof Error ? e.message : "Camera verification failed."); }
     finally { setBusy(false); }
   }
-  async function uploadImage(file: File, purpose: "shop" | "product") {
+  async function uploadImage(file: File) {
     setBusy(true); setNotice(""); setError("");
     try {
       if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) throw new Error("Choose a JPG, PNG, or WEBP image.");
       if (file.size > 5 * 1024 * 1024) throw new Error("Image must be 5 MB or smaller.");
       const ext = file.type === "image/jpeg" ? "jpg" : file.type === "image/png" ? "png" : "webp";
-      const path = `${businessId}/${purpose}-${crypto.randomUUID()}.${ext}`;
+      const path = `${businessId}/product-${crypto.randomUUID()}.${ext}`;
       const { error: uploadError } = await db.storage.from("sen-ai-shop-images").upload(path, file, { contentType: file.type, cacheControl: "3600" });
       if (uploadError) throw uploadError;
       const { data } = db.storage.from("sen-ai-shop-images").getPublicUrl(path);
-      if (purpose === "shop") setPhoto(data.publicUrl);
-      else setDraft(current => ({ ...current, image_url: current.image_url || data.publicUrl, image_urls: [...current.image_urls, data.publicUrl].slice(0, 10) }));
-      setNotice(purpose === "shop" ? "Profile photo uploaded. Tap Save shop profile." : "Product photo uploaded. Add this product to save its photo gallery.");
+      setDraft(current => ({ ...current, image_url: current.image_url || data.publicUrl, image_urls: [...current.image_urls, data.publicUrl].slice(0, 10) }));
+      setNotice("Product photo uploaded. Add this product to save its photo gallery.");
     } catch (e) { setError(e instanceof Error ? e.message : "Image upload failed."); }
     finally { setBusy(false); }
   }
   async function uploadProductPhotos(files: FileList | null) {
     if (!files?.length) return;
     if (draft.image_urls.length + files.length > 10) { setError("Each product can have up to 10 photos."); return; }
-    for (const file of Array.from(files)) await uploadImage(file, "product");
+    for (const file of Array.from(files)) await uploadImage(file);
   }
   async function saveProfile(e: FormEvent) {
     e.preventDefault(); setBusy(true); setNotice(""); setError("");
