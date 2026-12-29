@@ -6,7 +6,7 @@ const headers={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...headers,"Content-Type":"application/json","Cache-Control":"no-store"}});
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 function admin(user:any){const m=user?.app_metadata??{};return m.role==="admin"||(Array.isArray(m.roles)&&m.roles.includes("admin"));}
-function photo(value:unknown){if(typeof value!=="string"||!value)throw new Error("All three camera captures are required.");const bytes=Uint8Array.from(atob(value),c=>c.charCodeAt(0));if(bytes.length<4||bytes.length>2*1024*1024||bytes[0]!==255||bytes[1]!==216)throw new Error("Each evidence photo must be a JPEG under 5 MB.");return bytes;}
+function photo(value:unknown){if(typeof value!=="string"||!value)throw new Error("All three camera captures are required.");const bytes=Uint8Array.from(atob(value),c=>c.charCodeAt(0));if(bytes.length<4||bytes.length>2*1024*1024||bytes[0]!==255||bytes[1]!==216)throw new Error("Each evidence photo must be a JPEG under 2 MB.");return bytes;}
 Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers});
  if(req.method!=="POST")return json({error:"Method not allowed."},405);
@@ -44,7 +44,7 @@ Deno.serve(async(req:Request)=>{
    if(!uuid.test(body.caseId??"")||!["verified","rejected"].includes(body.decision))return json({error:"Review input invalid."},400);
    const {data:row,error:re}=await sc.from("identity_verification_cases").select("id,business_id,owner_id,account_code,shop_name_snapshot,status").eq("id",body.caseId).maybeSingle();
    if(re||!row)return json({error:"Case not found."},404);if(row.status!=="pending")return json({error:"This case was already reviewed."},409);
-   const note=typeof body.notes==="string"?body.notes.slice(0,500).replace(/\\b\\d{6,}\\b/g,"[redacted number]").replace(/[^\\x20-\\x7E]/g,"?"):"";
+   const note=typeof body.notes==="string"?body.notes.slice(0,500).replace(/\b\d{6,}\b/g,"[redacted number]").replace(/[^\x20-\x7E]/g,"?"):"";
    const pdf=await PDFDocument.create();const page=pdf.addPage([595,842]);const font=await pdf.embedFont(StandardFonts.Helvetica);const title=await pdf.embedFont(StandardFonts.HelveticaBold);
    page.drawText("SEN AI - Identity Verification Record",{x:48,y:790,size:18,font:title});
    const lines=["Account code: "+String(row.account_code??"").slice(0,100),"Shop name: "+String(row.shop_name_snapshot??"").slice(0,160),"Verification result: "+body.decision,"Reviewed at (UTC): "+new Date().toISOString(),"Review authority: SEN AI authorized administrator","Review notes: "+note,"Evidence: ID front, ID back, and selfie submitted; evidence is not embedded in this document.","ID number: Not included."];
