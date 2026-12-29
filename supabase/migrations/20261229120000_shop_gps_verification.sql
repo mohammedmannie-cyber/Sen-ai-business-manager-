@@ -56,6 +56,7 @@ on conflict (id) do update set public=false, file_size_limit=5242880, allowed_mi
 drop policy if exists "Owners direct upload shop verification photos" on storage.objects;
 drop policy if exists "sen-ai-shop-images owner upload" on storage.objects;
 -- The legacy shared bucket remains available for product photos only. Shop profile and verification photos must go through the camera capture Edge Function.
+drop policy if exists "Owners upload product photos only" on storage.objects;
 create policy "Owners upload product photos only"
   on storage.objects for insert to authenticated
   with check (
