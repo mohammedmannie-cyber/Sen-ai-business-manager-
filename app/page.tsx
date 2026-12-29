@@ -3,7 +3,8 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { createClient } from "@/lib/supabase/client";
 import CustomerBrowser from "@/components/CustomerBrowser";
-import StoreManager from "@/components/StoreManager";\nimport ShopVerificationAdmin from "@/components/ShopVerificationAdmin";
+import StoreManager from "@/components/StoreManager";
+import ShopVerificationAdmin from "@/components/ShopVerificationAdmin";
 import OrdersManager from "@/components/OrdersManager";
 import CustomerOrders from "@/components/CustomerOrders";
 import PromotionBookings from "@/components/PromotionBookings";
