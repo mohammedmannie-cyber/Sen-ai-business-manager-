@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 type Submission = {
@@ -8,7 +8,7 @@ type Submission = {
   status:string; business_name:string; photo_url:string|null;
 };
 export default function ShopVerificationAdmin() {
-  const db=createClient();
+  const db=useMemo(()=>createClient(),[]);
   const [items,setItems]=useState<Submission[]>([]);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
