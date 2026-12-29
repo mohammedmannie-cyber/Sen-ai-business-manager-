@@ -19,20 +19,20 @@ export default function StoreManager({ businessId, onClose }: { businessId: stri
   const [error, setError] = useState("");
   const [profileCameraOpen, setProfileCameraOpen] = useState(false);
   const [verificationCameraOpen, setVerificationCameraOpen] = useState(false);
-  const [verificationStatus, setVerificationStatus] = useState("pending_verification");
+  const [verificationStatus, setVerificationStatus] = useState("pending_verification");\n  const [identityStatus, setIdentityStatus] = useState("not_started");
   async function load() {
     setError("");
     const [p, prods, b] = await Promise.all([
       db.from("business_profiles").select("store_description,address,city,phone,currency_code,store_enabled").eq("business_id", businessId).maybeSingle(),
       db.from("business_products").select("id,name,description,price,currency_code,image_url,is_active").eq("business_id", businessId).order("created_at", { ascending: false }),
-      db.from("businesses").select("name,profile_image_url,shop_verification_status").eq("id", businessId).single()
+      db.from("businesses").select("name,profile_image_url,shop_verification_status,identity_verification_status").eq("id", businessId).single()
     ]);
     if (p.error || prods.error || b.error) { setError(p.error?.message || prods.error?.message || b.error?.message || "Could not load shop."); return; }
     if (p.data) { setProfile(p.data as Profile); setProfileSaved(true); setEditingProfile(false); }
     setProducts((prods.data || []) as Product[]);
     setPhoto(b.data?.profile_image_url || "");
     setShopName(b.data?.name || "");
-    setVerificationStatus(b.data?.shop_verification_status || "pending_verification");
+    setVerificationStatus(b.data?.shop_verification_status || "pending_verification");\n    setIdentityStatus(b.data?.identity_verification_status || "not_started");
   }
   useEffect(() => { void load(); }, [businessId]);
   async function uploadImage(file: File) {
@@ -106,7 +106,7 @@ export default function StoreManager({ businessId, onClose }: { businessId: stri
     </form>
 
     </> : <div style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap"}}><p>Shop profile saved to your account.</p><button type="button" onClick={()=>setEditingProfile(true)}>Edit profile</button><button type="button" onClick={onClose}>Close settings</button></div>}
-    {profileSaved ? <><hr/><section style={{display:"grid",gap:10}}><IdentityVerification businessId={businessId}/><h3>Shop GPS verification</h3><p>Capture a fresh daylight storefront photo using the camera and your device GPS. Paper/printed photos and night/dark captures are rejected. Admin approval is required.</p><p><b>Status:</b> {verificationStatus.replaceAll("_"," ")}</p><button type="button" disabled={busy} onClick={() => setVerificationCameraOpen(v => !v)}>{verificationCameraOpen ? "Close verification camera" : "Capture shop photo and GPS for verification"}</button>{verificationCameraOpen && <CameraCapture onCapture={async (dataUrl,capturedAt) => { setBusy(true); setError(""); setNotice(""); try { if (!navigator.geolocation) throw new Error("GPS is not available on this device."); const position = await new Promise<GeolocationPosition>((resolve,reject) => navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:20000,maximumAge:0})); const {data,error:fnError}=await db.functions.invoke("shop-verification",{body:{action:"submit",businessId,latitude:position.coords.latitude,longitude:position.coords.longitude,accuracyM:position.coords.accuracy,capturedAt,photoBase64:dataUrl.split(",")[1]||""}}); if(fnError||data?.error) throw new Error(data?.error||fnError?.message||"Verification submission rejected."); setVerificationStatus(data.status||"pending_verification"); setNotice("Shop GPS verification submitted. It is waiting for admin review."); setVerificationCameraOpen(false); } catch(e) { setError(e instanceof Error ? e.message : "Verification failed."); } finally { setBusy(false); } }} />}</section><hr/><h3>Add product one by one</h3><p>Enter each product name and its own price, then tap Add product to save it separately.</p>
+    {profileSaved ? <><hr/><section style={{display:"grid",gap:10}}><IdentityVerification businessId={businessId}/><h3>Shop GPS verification</h3><p>Capture a fresh daylight storefront photo using the camera and your device GPS. Paper/printed photos and night/dark captures are rejected. Admin approval is required.</p><p><b>Status:</b> {verificationStatus.replaceAll("_"," ")}</p><button type="button" disabled={busy} onClick={() => setVerificationCameraOpen(v => !v)}>{verificationCameraOpen ? "Close verification camera" : "Capture shop photo and GPS for verification"}</button>{verificationCameraOpen && <CameraCapture onCapture={async (dataUrl,capturedAt) => { setBusy(true); setError(""); setNotice(""); try { if (!navigator.geolocation) throw new Error("GPS is not available on this device."); const position = await new Promise<GeolocationPosition>((resolve,reject) => navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:20000,maximumAge:0})); const {data,error:fnError}=await db.functions.invoke("shop-verification",{body:{action:"submit",businessId,latitude:position.coords.latitude,longitude:position.coords.longitude,accuracyM:position.coords.accuracy,capturedAt,photoBase64:dataUrl.split(",")[1]||""}}); if(fnError||data?.error) throw new Error(data?.error||fnError?.message||"Verification submission rejected."); setVerificationStatus(data.status||"pending_verification"); setNotice("Shop GPS verification submitted. It is waiting for admin review."); setVerificationCameraOpen(false); } catch(e) { setError(e instanceof Error ? e.message : "Verification failed."); } finally { setBusy(false); } }} />}</section>{identityStatus === "verified" ? <><hr/><h3>Add product one by one</h3><p>Enter each product name and its own price, then tap Add product to save it separately.</p>
     <form onSubmit={addProduct} style={{ display: "grid", gap: 10 }}>
       <input required maxLength={160} placeholder="Product name" value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })}/>
       <textarea maxLength={1000} placeholder="Product description" value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })}/>
@@ -121,7 +121,7 @@ export default function StoreManager({ businessId, onClose }: { businessId: stri
       <div style={{ flex: 1, minWidth: 0 }}><b>{item.name}</b><small style={{ display: "block" }}>{item.price} {item.currency_code} · {item.is_active ? "Available" : "Hidden"}</small><small>{item.description}</small></div>
       <button type="button" onClick={() => void toggleProduct(item)}>{item.is_active ? "Hide" : "Show"}</button><button type="button" onClick={() => void removeProduct(item)}>Delete</button>
     </div>)}
-    </> : <p>Save your shop profile first to unlock adding products.</p>}
+    </> : <><hr/><section className="sen-card" style={{display:"grid",gap:8}}><h3>Products are locked</h3><p>Complete identity verification and wait for admin approval before adding or managing products. Your progress is saved by the verification system when available.</p><p><b>Identity status:</b> {identityStatus.replaceAll("_"," ")}</p></section></>} : <p>Save your shop profile first to unlock verification.</p>}
     {notice && <p className="sen-message" role="status">{notice}</p>}{error && <p className="sen-error" role="alert">{error}</p>}
   </div>;
 }
