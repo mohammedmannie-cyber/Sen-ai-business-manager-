@@ -5,8 +5,8 @@ import { PDFDocument, StandardFonts } from "npm:pdf-lib@1.17.1";
 const headers={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...headers,"Content-Type":"application/json","Cache-Control":"no-store"}});
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-function admin(user:any){const m=user?.app_metadata??{};return m.role==="admin"||(Array.isArray(m.roles)&&m.roles.includes("admin"))||user?.email?.trim().toLowerCase()==="info@nexoranews.world";}
-function photo(value:unknown){if(typeof value!=="string"||!value)throw new Error("All three camera captures are required.");const bytes=Uint8Array.from(atob(value),c=>c.charCodeAt(0));if(bytes.length<4||bytes.length>5*1024*1024||bytes[0]!==255||bytes[1]!==216)throw new Error("Each evidence photo must be a JPEG under 5 MB.");return bytes;}
+function admin(user:any){const m=user?.app_metadata??{};return m.role==="admin"||(Array.isArray(m.roles)&&m.roles.includes("admin"));}
+function photo(value:unknown){if(typeof value!=="string"||!value)throw new Error("All three camera captures are required.");const bytes=Uint8Array.from(atob(value),c=>c.charCodeAt(0));if(bytes.length<4||bytes.length>2*1024*1024||bytes[0]!==255||bytes[1]!==216)throw new Error("Each evidence photo must be a JPEG under 5 MB.");return bytes;}
 Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers});
  if(req.method!=="POST")return json({error:"Method not allowed."},405);
@@ -15,7 +15,7 @@ Deno.serve(async(req:Request)=>{
  const uc=createClient(url,anon,{global:{headers:{Authorization:auth}},auth:{persistSession:false,autoRefreshToken:false}});
  const {data:{user},error}=await uc.auth.getUser();if(error||!user)return json({error:"Sign in again."},401);
  const sc=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
- const body=await req.json().catch(()=>null);if(!body||typeof body.action!=="string")return json({error:"Action required."},400);
+ const body=await req.json().catch(()=>null);if(!body||typeof body.action!=="string")return json({error:"Action required."},400);\n if(body.action==="submit"){const total=["idFrontBase64","idBackBase64","selfieBase64"].reduce((n,k)=>n+(typeof body[k]==="string"?body[k].length:0),0);if(total>5*1024*1024)return json({error:"Evidence payload is too large. Capture clearer, compressed photos and retry."},413);}
  if(body.action==="submit"){
    if(!uuid.test(body.businessId??""))return json({error:"Shop ID is invalid."},400);
    const {data:b}=await sc.from("businesses").select("id,owner_id,name,account_code,identity_verification_status").eq("id",body.businessId).maybeSingle();
@@ -27,9 +27,9 @@ Deno.serve(async(req:Request)=>{
    const paths=[base+"/id-front.jpg",base+"/id-back.jpg",base+"/selfie.jpg"];
    for(let i=0;i<3;i++){const {error:up}=await storage.upload(paths[i],[front,back,selfie][i],{contentType:"image/jpeg",upsert:false});if(up){await storage.remove(paths.slice(0,i));return json({error:"Private evidence upload failed."},500);}}
    const {error:ins}=await sc.from("identity_verification_cases").insert({id:caseId,business_id:b.id,owner_id:user.id,id_front_path:paths[0],id_back_path:paths[1],selfie_path:paths[2],account_code:b.account_code,shop_name_snapshot:b.name,status:"pending"});
-   if(ins){await storage.remove(paths);return json({error:"Could not save verification case."},500);}
+   if(ins){await storage.remove(paths);if(ins.code==="23505")return json({error:"A verification request is already pending for this shop."},409);return json({error:"Could not save verification case."},500);}
    const {error:updb}=await sc.from("businesses").update({identity_verification_status:"pending"}).eq("id",b.id).eq("owner_id",user.id);
-   if(updb)return json({error:"Case saved but status update failed. Contact support."},500);
+   if(updb){await sc.from("identity_verification_cases").delete().eq("id",caseId);await storage.remove(paths);return json({error:"Could not update shop verification status; submission was rolled back."},500);}
    return json({submitted:true,status:"pending",caseId});
  }
  if(body.action==="admin_queue"){
@@ -44,18 +44,17 @@ Deno.serve(async(req:Request)=>{
    if(!uuid.test(body.caseId??"")||!["verified","rejected"].includes(body.decision))return json({error:"Review input invalid."},400);
    const {data:row,error:re}=await sc.from("identity_verification_cases").select("id,business_id,owner_id,account_code,shop_name_snapshot,status").eq("id",body.caseId).maybeSingle();
    if(re||!row)return json({error:"Case not found."},404);if(row.status!=="pending")return json({error:"This case was already reviewed."},409);
-   const note=typeof body.notes==="string"?body.notes.slice(0,500).replace(/\\b\\d{6,}\\b/g,"[redacted number]"):"";
+   const note=typeof body.notes==="string"?body.notes.slice(0,500).replace(/\\b\\d{6,}\\b/g,"[redacted number]").replace(/[^\\x20-\\x7E]/g,"?"):"";
    const pdf=await PDFDocument.create();const page=pdf.addPage([595,842]);const font=await pdf.embedFont(StandardFonts.Helvetica);const title=await pdf.embedFont(StandardFonts.HelveticaBold);
-   page.drawText("SEN AI — Identity Verification Record",{x:48,y:790,size:18,font:title});
+   page.drawText("SEN AI - Identity Verification Record",{x:48,y:790,size:18,font:title});
    const lines=["Account code: "+String(row.account_code??"").slice(0,100),"Shop name: "+String(row.shop_name_snapshot??"").slice(0,160),"Verification result: "+body.decision,"Reviewed at (UTC): "+new Date().toISOString(),"Review authority: SEN AI authorized administrator","Review notes: "+note,"Evidence: ID front, ID back, and selfie submitted; evidence is not embedded in this document.","ID number: Not included."];
    let y=745;for(const line of lines){page.drawText(line,{x:48,y,size:11,font});y-=32;}
    const pdfBytes=await pdf.save();const docPath=row.business_id+"/"+row.id+"/verification-record.pdf";
    const {error:docErr}=await sc.storage.from("identity-verification-documents").upload(docPath,pdfBytes,{contentType:"application/pdf",upsert:false});
    if(docErr)return json({error:"Could not create private verification document."},500);
-   const {error:caseErr}=await sc.from("identity_verification_cases").update({status:body.decision,reviewer_id:user.id,reviewer_notes:note,reviewed_at:new Date().toISOString(),verification_document_path:docPath}).eq("id",row.id).eq("status","pending");
-   if(caseErr){await sc.storage.from("identity-verification-documents").remove([docPath]);return json({error:"Review could not be recorded."},500);}
-   const {error:busErr}=await sc.from("businesses").update({identity_verification_status:body.decision,identity_verified_at:body.decision==="verified"?new Date().toISOString():null,identity_verification_document_path:docPath}).eq("id",row.business_id).eq("owner_id",row.owner_id);
-   if(busErr)return json({error:"Review saved but shop status update failed."},500);
+   const reviewedAt=new Date().toISOString();
+   const {data:finalized,error:finalizeErr}=await sc.rpc("finalize_identity_verification_review",{p_case_id:row.id,p_decision:body.decision,p_reviewer_id:user.id,p_reviewer_notes:note,p_reviewed_at:reviewedAt,p_document_path:docPath});
+   if(finalizeErr||finalized!==true){await sc.storage.from("identity-verification-documents").remove([docPath]);return json({error:"Review could not be finalized. The case may already have been reviewed."},409);}
    // Once reviewed, the queue no longer issues signed evidence links. Private originals remain backend-only for retention policy.
    return json({reviewed:true,status:body.decision,documentPath:docPath});
  }
