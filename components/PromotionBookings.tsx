@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 type Booking = { id:string; platforms:string[]; package_name:string; campaign_name:string; status:string; created_at:string; budget:string; duration_days:number; };
-const PLATFORMS=["Facebook","Instagram","TikTok","YouTube","X","LinkedIn"];
+const PLATFORMS=["Facebook","Instagram","TikTok","YouTube","X (Twitter)","LinkedIn","Twitch","Kick","Rumble","Telegram","Amazon Live","Bilibili","Dailymotion","Douyu","FC2 Live","Huya","Mixcloud","Mux","Naver TV","Nimo TV","Patreon","Picarto.TV","Slack","SOOP","Steam","Substack","Vaughn Live","Breakers.TV","Custom RTMP / Other platform"];
 const PACKAGES=["Starter","Growth","Premium","Custom"];
 const STATUS_LABELS:Record<string,string>={submitted:"Submitted",under_review:"Under Review",approved:"Approved",running:"Running",completed:"Completed",rejected:"Rejected"};
 
@@ -46,9 +46,9 @@ export default function PromotionBookings({businessId}:{businessId:string}) {
     finally{setBusy(false);}
   }
   return <section className="sen-card" style={{marginTop:16}}>
-    <h2>{isAdmin?"Promotion Booking Requests":"Book a Promotion"}</h2><p>{isAdmin?"Review incoming business promotion requests and update their status.":"Choose where you want to promote your business, select a package, and send your campaign request to SEN AI Admin/staff for review."}</p>
+    <h2>{isAdmin?"Promotion Booking Requests":"Book a Live Stream Promotion"}</h2><p>{isAdmin?"Review incoming live stream promotion bookings and update their status.":"Book a LIVE STREAM promotion powered by our streaming provider (Restream). Select one or more destinations, choose a package, and submit your campaign for Admin/staff review. The team will confirm stream date, platform eligibility, package deliverables, and price before approval."}</p>
     {!isAdmin&&<form onSubmit={submit} style={{display:"grid",gap:12}}>
-      <div><b>Social media platforms *</b><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(135px,1fr))",gap:8,marginTop:8}}>{PLATFORMS.map(p=><label key={p} style={{display:"flex",gap:8,alignItems:"center",padding:10,border:"1px solid #e2e8f0",borderRadius:10,background:platforms.includes(p)?"#eff6ff":"#fff"}}><input type="checkbox" checked={platforms.includes(p)} onChange={e=>setPlatforms(s=>e.target.checked?[...s,p]:s.filter(x=>x!==p))}/>{p}</label>)}</div></div>
+      <div><b>Live stream destinations *</b><p style={{fontSize:12,color:"#64748b",margin:"4px 0 8px"}}>Promotions are broadcast live across selected destinations using Restream. Restream supports 30+ destinations, including custom channels; platform availability depends on your connected accounts, permissions, and provider plan. Choose “Custom RTMP / Other platform” if your destination is not listed and provide its details below.</p><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(135px,1fr))",gap:8,marginTop:8}}>{PLATFORMS.map(p=><label key={p} style={{display:"flex",gap:8,alignItems:"center",padding:10,border:"1px solid #e2e8f0",borderRadius:10,background:platforms.includes(p)?"#eff6ff":"#fff"}}><input type="checkbox" checked={platforms.includes(p)} onChange={e=>setPlatforms(s=>e.target.checked?[...s,p]:s.filter(x=>x!==p))}/>{p}</label>)}</div></div>
       <label>Promotion package *<select required value={packageName} onChange={e=>setPackageName(e.target.value)} style={{display:"block",width:"100%",padding:12,marginTop:5,borderRadius:10,border:"1px solid #cbd5e1"}}>{PACKAGES.map(p=><option key={p}>{p}</option>)}</select><small>Package price and deliverables are confirmed by Admin/staff before approval.</small></label>
       <label>Campaign name *<input required maxLength={120} value={campaignName} onChange={e=>setCampaignName(e.target.value)} placeholder="e.g. Weekend store promotion"/></label>
       <label>Campaign goal *<textarea required maxLength={500} rows={3} value={goal} onChange={e=>setGoal(e.target.value)} placeholder="What do you want to promote?"/></label>
@@ -57,7 +57,7 @@ export default function PromotionBookings({businessId}:{businessId:string}) {
       <label>Duration (days) *<input required type="number" min={1} max={365} value={duration} onChange={e=>setDuration(e.target.value)}/></label>
       <label>Contact person *<input required maxLength={120} value={contactName} onChange={e=>setContactName(e.target.value)} placeholder="Your name"/></label>
       <label>Phone number *<input required type="tel" minLength={5} maxLength={40} value={phone} onChange={e=>setPhone(e.target.value)} placeholder="Phone / WhatsApp"/></label>
-      <label>Additional instructions<textarea rows={3} maxLength={3000} value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Optional campaign details"/></label>
+      <label>Additional instructions<textarea rows={3} maxLength={3000} value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Optional campaign details. For Custom RTMP / Other platform, add destination name and any relevant details here."/></label>
       <button type="submit" className="sen-primary" disabled={busy||!platforms.length}>{busy?"Submitting…":"Submit promotion booking"}</button>
     </form>
     {error&&<p className="sen-error" role="alert">{error}</p>}{success&&<p className="sen-message" role="status">{success}</p>}
