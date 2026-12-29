@@ -42,7 +42,7 @@ Deno.serve(async (req) => {
     const businessId = String(body.business_id || "");
     const image = String(body.image_base64 || "");
     if (!/^[0-9a-f-]{36}$/i.test(businessId)) return json(400, { error: "Invalid shop." });
-    if (!/^data:image\\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(image) || image.length > 7_000_000) return json(400, { error: "A camera JPEG is required (maximum 5 MB)." });
+    if (!/^data:image\\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(image) || image.length > 7_000_000) return json(400, { error: "A camera JPEG is required (maximum 2 MB)." });
     const { data: business, error: businessError } = await admin.from("businesses").select("id,owner_id").eq("id", businessId).maybeSingle();
     if (businessError || !business) return json(404, { error: "Shop not found." });
     if (business.owner_id !== auth.user.id) return json(403, { error: "You are not the owner of this shop." });
