@@ -32,7 +32,8 @@ export default function StoreManager({ businessId, onClose }: { businessId: stri
     setProducts((prods.data || []) as Product[]);
     setPhoto(b.data?.profile_image_url || "");
     setShopName(b.data?.name || "");
-    setVerificationStatus(b.data?.shop_verification_status || "pending_verification");\n    setIdentityStatus(b.data?.identity_verification_status || "not_started");
+    setVerificationStatus(b.data?.shop_verification_status || "pending_verification");
+    setIdentityStatus(b.data?.identity_verification_status || "not_started");
   }
   useEffect(() => { void load(); }, [businessId]);
   async function uploadImage(file: File) {
