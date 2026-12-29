@@ -15,7 +15,10 @@ export default function StoreManager({ businessId, onClose }: { businessId: stri
   const [draft, setDraft] = useState({ name: "", description: "", price: "", currency_code: "XOF", image_url: "", image_urls: [] as string[] });
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
-  const [error, setError] = useState("");\n  const [profileCameraOpen, setProfileCameraOpen] = useState(false);\n  const [verificationCameraOpen, setVerificationCameraOpen] = useState(false);\n  const [verificationStatus, setVerificationStatus] = useState("pending_verification");
+  const [error, setError] = useState("");
+  const [profileCameraOpen, setProfileCameraOpen] = useState(false);
+  const [verificationCameraOpen, setVerificationCameraOpen] = useState(false);
+  const [verificationStatus, setVerificationStatus] = useState("pending_verification");
   async function load() {
     setError("");
     const [p, prods, b] = await Promise.all([
@@ -27,7 +30,8 @@ export default function StoreManager({ businessId, onClose }: { businessId: stri
     if (p.data) { setProfile(p.data as Profile); setProfileSaved(true); setEditingProfile(false); }
     setProducts((prods.data || []) as Product[]);
     setPhoto(b.data?.profile_image_url || "");
-    setShopName(b.data?.name || "");\n    setVerificationStatus(b.data?.shop_verification_status || "pending_verification");
+    setShopName(b.data?.name || "");
+    setVerificationStatus(b.data?.shop_verification_status || "pending_verification");
   }
   useEffect(() => { void load(); }, [businessId]);
   async function uploadImage(file: File) {
@@ -40,9 +44,8 @@ export default function StoreManager({ businessId, onClose }: { businessId: stri
       const { error: uploadError } = await db.storage.from("sen-ai-shop-images").upload(path, file, { contentType: file.type, cacheControl: "3600" });
       if (uploadError) throw uploadError;
       const { data } = db.storage.from("sen-ai-shop-images").getPublicUrl(path);
-      if (purpose === "shop") setPhoto(data.publicUrl);
-      else setDraft(current => ({ ...current, image_url: current.image_url || data.publicUrl, image_urls: [...current.image_urls, data.publicUrl].slice(0, 10) }));
-      setNotice(purpose === "shop" ? "Profile photo uploaded. Tap Save shop profile." : "Product photo uploaded. Add this product to save its photo gallery.");
+      setDraft(current => ({ ...current, image_url: current.image_url || data.publicUrl, image_urls: [...current.image_urls, data.publicUrl].slice(0, 10) }));
+      setNotice("Product photo uploaded. Add this product to save its photo gallery.");
     } catch (e) { setError(e instanceof Error ? e.message : "Image upload failed."); }
     finally { setBusy(false); }
   }
@@ -121,4 +124,13 @@ export default function StoreManager({ businessId, onClose }: { businessId: stri
     {notice && <p className="sen-message" role="status">{notice}</p>}{error && <p className="sen-error" role="alert">{error}</p>}
   </div>;
 }
-\n\nfunction CameraCapture({ onCapture }: { onCapture: (dataUrl: string, capturedAt: string) => void | Promise<void> }) {\n  const videoRef = useRef<HTMLVideoElement>(null);\n  const streamRef = useRef<MediaStream | null>(null);\n  const [cameraError,setCameraError] = useState("");\n  useEffect(() => { let active=true; void (async()=>{ try { const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}},audio:false}); if(!active){stream.getTracks().forEach(t=>t.stop());return;} streamRef.current=stream; if(videoRef.current){videoRef.current.srcObject=stream; await videoRef.current.play();} } catch { if(active) setCameraError("Camera permission is required. Please allow camera access and try again."); } })(); return ()=>{active=false;streamRef.current?.getTracks().forEach(t=>t.stop());streamRef.current=null;}; },[]);\n  function capture(){ const video=videoRef.current; if(!video||video.videoWidth<1||video.videoHeight<1){setCameraError("Camera is not ready yet.");return;} const canvas=document.createElement("canvas"); canvas.width=video.videoWidth;canvas.height=video.videoHeight; const context=canvas.getContext("2d"); if(!context){setCameraError("Could not capture the camera image.");return;} context.drawImage(video,0,0); const dataUrl=canvas.toDataURL("image/jpeg",0.88); void onCapture(dataUrl,new Date().toISOString()); }\n  return <div style={{display:"grid",gap:8}}>{cameraError&&<p className="sen-error" role="alert">{cameraError}</p>}<video ref={videoRef} autoPlay playsInline muted style={{width:"100%",maxWidth:520,aspectRatio:"4/3",objectFit:"cover",borderRadius:12,background:"#111"}}/><button type="button" className="sen-primary" onClick={capture}>Capture photo</button><small>Use the live camera view only. Gallery selection is disabled.</small></div>;\n}\n
+
+
+function CameraCapture({ onCapture }: { onCapture: (dataUrl: string, capturedAt: string) => void | Promise<void> }) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const [cameraError,setCameraError] = useState("");
+  useEffect(() => { let active=true; void (async()=>{ try { const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}},audio:false}); if(!active){stream.getTracks().forEach(t=>t.stop());return;} streamRef.current=stream; if(videoRef.current){videoRef.current.srcObject=stream; await videoRef.current.play();} } catch { if(active) setCameraError("Camera permission is required. Please allow camera access and try again."); } })(); return ()=>{active=false;streamRef.current?.getTracks().forEach(t=>t.stop());streamRef.current=null;}; },[]);
+  function capture(){ const video=videoRef.current; if(!video||video.videoWidth<1||video.videoHeight<1){setCameraError("Camera is not ready yet.");return;} const canvas=document.createElement("canvas"); canvas.width=video.videoWidth;canvas.height=video.videoHeight; const context=canvas.getContext("2d"); if(!context){setCameraError("Could not capture the camera image.");return;} context.drawImage(video,0,0); const dataUrl=canvas.toDataURL("image/jpeg",0.88); void onCapture(dataUrl,new Date().toISOString()); }
+  return <div style={{display:"grid",gap:8}}>{cameraError&&<p className="sen-error" role="alert">{cameraError}</p>}<video ref={videoRef} autoPlay playsInline muted style={{width:"100%",maxWidth:520,aspectRatio:"4/3",objectFit:"cover",borderRadius:12,background:"#111"}}/><button type="button" className="sen-primary" onClick={capture}>Capture photo</button><small>Use the live camera view only. Gallery selection is disabled.</small></div>;
+}
