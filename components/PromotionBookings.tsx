@@ -29,7 +29,9 @@ export default function PromotionBookings({businessId}:{businessId:string}) {
     const {data,error}=await db.from("promotion_bookings").select("id,platforms,package_name,campaign_name,status,created_at,budget,duration_days").eq("business_id",businessId).order("created_at",{ascending:false}).limit(50);
     if(error){setError(error.message);return;}setBookings((data??[]) as Booking[]);
   }
-  useEffect(()=>{void (async()=>{const {data:{user}}=await db.auth.getUser();const role=user?.app_metadata?.role;setIsAdmin(role==="admin"||role==="staff");})();void load();},[businessId,isAdmin]);\n\n  async function changeStatus(id:string,status:string){const {error}=await db.from("promotion_bookings").update({status,updated_at:new Date().toISOString()}).eq("id",id);if(error){setError(error.message);return;}await load();}
+  useEffect(()=>{void (async()=>{const {data:{user}}=await db.auth.getUser();const role=user?.app_metadata?.role;setIsAdmin(role==="admin"||role==="staff");})();void load();},[businessId,isAdmin]);
+
+  async function changeStatus(id:string,status:string){const {error}=await db.from("promotion_bookings").update({status,updated_at:new Date().toISOString()}).eq("id",id);if(error){setError(error.message);return;}await load();}
 
   async function submit(e:FormEvent){
     e.preventDefault();setError("");setSuccess("");
