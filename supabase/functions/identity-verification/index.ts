@@ -14,9 +14,8 @@ const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 function isAdmin(user: any) {
-  const meta = user?.app_metadata ?? {};
-  const roles = Array.isArray(meta.roles) ? meta.roles : [];
-  return meta.role === "admin" || roles.includes("admin") || user?.email?.toLowerCase() === "info@nexoranews.world";
+  // Match the existing SEN AI admin gate in app/page.tsx exactly.
+  return user?.email?.trim().toLowerCase() === "info@nexoranews.world" || user?.app_metadata?.role === "admin";
 }
 function decodeCameraJpeg(base64: string) {
   if (!base64 || base64.length > Math.ceil(MAX_IMAGE_BYTES * 4 / 3) + 16) throw new Error("Each camera image must be under 5 MB.");
