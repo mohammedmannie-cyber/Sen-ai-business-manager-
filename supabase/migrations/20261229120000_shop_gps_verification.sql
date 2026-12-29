@@ -64,3 +64,61 @@ create policy "Owners upload product photos only"
     and split_part(name, '/', 2) like 'product-%'
   );
 -- No client INSERT/UPDATE/DELETE policies exist for the private verification bucket.
+
+
+-- Customer-facing RPCs expose location only after verification approval.
+drop function if exists public.search_customer_shops(text);
+create function public.search_customer_shops(search_term text)
+returns table(
+  business_id uuid, business_name text, business_type text, city text, country text,
+  profile_image_url text, shop_verification_status text, shop_latitude double precision,
+  shop_longitude double precision
+)
+language sql stable security definer set search_path = ''
+as $$
+  select b.id, b.name, b.business_type, bp.city, b.country, b.profile_image_url,
+         b.shop_verification_status,
+         case when b.shop_verification_status = 'verified' then b.shop_latitude else null end,
+         case when b.shop_verification_status = 'verified' then b.shop_longitude else null end
+  from public.businesses b
+  left join public.business_profiles bp on bp.business_id = b.id
+  where length(trim(coalesce(search_term, ''))) between 2 and 80
+    and strpos(lower(b.name), lower(trim(search_term))) > 0
+    and (bp.business_id is null or bp.store_enabled = true)
+    and exists (select 1 from public.business_products p where p.business_id = b.id and p.is_active = true)
+  order by (lower(b.name) = lower(trim(search_term))) desc,
+           (lower(b.name) like lower(trim(search_term)) || '%') desc, b.name
+  limit 10;
+$$;
+revoke all on function public.search_customer_shops(text) from public;
+grant execute on function public.search_customer_shops(text) to anon, authenticated;
+
+drop function if exists public.get_customer_shop(uuid);
+create function public.get_customer_shop(business_id_input uuid)
+returns table(
+  business_id uuid, business_name text, business_type text, store_description text,
+  address text, city text, country text, phone text, profile_image_url text,
+  currency_code text, products jsonb, shop_verification_status text,
+  shop_latitude double precision, shop_longitude double precision
+)
+language sql stable security definer set search_path = ''
+as $$
+  select b.id, b.name, b.business_type, bp.store_description, bp.address, bp.city,
+         b.country, bp.phone, b.profile_image_url, coalesce(bp.currency_code,'XOF'),
+         coalesce((select jsonb_agg(jsonb_build_object(
+           'id',p.id,'name',p.name,'description',p.description,'price',p.price,
+           'currency_code',p.currency_code,'image_url',p.image_url,'image_urls',p.image_urls
+         ) order by p.created_at desc)
+         from public.business_products p where p.business_id=b.id and p.is_active=true),'[]'::jsonb),
+         b.shop_verification_status,
+         case when b.shop_verification_status = 'verified' then b.shop_latitude else null end,
+         case when b.shop_verification_status = 'verified' then b.shop_longitude else null end
+  from public.businesses b
+  left join public.business_profiles bp on bp.business_id = b.id
+  where b.id=business_id_input
+    and (bp.business_id is null or bp.store_enabled=true)
+    and exists(select 1 from public.business_products p where p.business_id=b.id and p.is_active=true)
+  limit 1;
+$$;
+revoke all on function public.get_customer_shop(uuid) from public;
+grant execute on function public.get_customer_shop(uuid) to anon, authenticated;
