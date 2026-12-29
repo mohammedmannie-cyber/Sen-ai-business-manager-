@@ -58,6 +58,27 @@ Deno.serve(async (req: Request) => {
     },
   });
 
+  // Fail closed: both identity and physical shop verification must be approved
+  // and have their server-set approval timestamps before any account linking.
+  const verificationGate = async (businessId: string) => {
+    const response = await rest(
+      "businesses?select=id,identity_verification_status,identity_verified_at,shop_verification_status,shop_verified_at&id=eq." +
+      encodeURIComponent(businessId) + "&limit=1"
+    );
+    const rows = await response.json().catch(() => []);
+    if (!response.ok || !Array.isArray(rows) || !rows.length) {
+      return { ok: false, error: "Could not confirm shop verification. Please try again later.", status: 503 };
+    }
+    const business = rows[0];
+    if (business.identity_verification_status !== "verified" || !business.identity_verified_at) {
+      return { ok: false, error: "Identity verification must be approved before connecting accounts.", status: 403 };
+    }
+    if (business.shop_verification_status !== "verified" || !business.shop_verified_at) {
+      return { ok: false, error: "Shop verification must be approved before connecting accounts.", status: 403 };
+    }
+    return { ok: true, error: "", status: 200 };
+  };
+
   if (action === "request") {
     const businessId = cleanText(body.business_id, 80);
     const provider = cleanText(body.provider, 30).toLowerCase();
@@ -67,6 +88,8 @@ Deno.serve(async (req: Request) => {
     if (!businessResponse.ok || !Array.isArray(businesses) || businesses[0]?.owner_id !== userId) {
       return reply({ error: "You can request connections only for a business you own" }, 403);
     }
+    const gate = await verificationGate(businessId);
+    if (!gate.ok) return reply({ error: gate.error }, gate.status);
     const duplicateResponse = await rest("social_connection_requests?select=id,status&business_id=eq." + encodeURIComponent(businessId) + "&provider=eq." + encodeURIComponent(provider) + "&status=in.(pending,approved)&limit=1");
     const duplicates = await duplicateResponse.json();
     if (Array.isArray(duplicates) && duplicates.length) return reply({ request: duplicates[0], message: "A request for this platform is already awaiting review or connection." });
@@ -104,6 +127,14 @@ Deno.serve(async (req: Request) => {
     const decision = cleanText(body.decision, 20).toLowerCase();
     const note = cleanText(body.note, 500);
     if (!requestId || !["approved", "rejected"].includes(decision)) return reply({ error: "Invalid review decision" }, 400);
+    if (decision === "approved") {
+      const requestLookup = await rest("social_connection_requests?select=id,business_id,status&id=eq." + encodeURIComponent(requestId) + "&status=eq.pending&limit=1");
+      const pendingRows = await requestLookup.json().catch(() => []);
+      if (!requestLookup.ok) return reply({ error: "Could not confirm request details." }, 503);
+      if (!Array.isArray(pendingRows) || !pendingRows.length) return reply({ error: "This request is no longer pending." }, 409);
+      const gate = await verificationGate(cleanText(pendingRows[0].business_id, 80));
+      if (!gate.ok) return reply({ error: gate.error }, gate.status);
+    }
     const patch = await rest("social_connection_requests?id=eq." + encodeURIComponent(requestId) + "&status=eq.pending", {
       method: "PATCH",
       headers: { Prefer: "return=representation" },
@@ -125,6 +156,8 @@ Deno.serve(async (req: Request) => {
     if (!requestResponse.ok || !row) return reply({ error: "Connection request not found" }, 404);
     if (!admin && row.owner_id !== userId) return reply({ error: "This request belongs to another business owner" }, 403);
     if (row.status !== "approved") return reply({ error: "This platform request must be approved by an administrator first" }, 403);
+    const gate = await verificationGate(cleanText(row.business_id, 80));
+    if (!gate.ok) return reply({ error: gate.error }, gate.status);
 
     const state = crypto.randomUUID();
     const expiresOn = new Date(Date.now() + 15 * 60 * 1000).toISOString();
