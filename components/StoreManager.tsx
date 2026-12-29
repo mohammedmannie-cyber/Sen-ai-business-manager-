@@ -30,13 +30,13 @@ export default function StoreManager({ businessId, onClose }: { businessId: stri
     setShopName(b.data?.name || "");\n    setVerificationStatus(b.data?.shop_verification_status || "pending_verification");
   }
   useEffect(() => { void load(); }, [businessId]);
-  async function uploadImage(file: File, purpose: "shop" | "product") {
+  async function uploadImage(file: File) {
     setBusy(true); setNotice(""); setError("");
     try {
       if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) throw new Error("Choose a JPG, PNG, or WEBP image.");
       if (file.size > 5 * 1024 * 1024) throw new Error("Image must be 5 MB or smaller.");
       const ext = file.type === "image/jpeg" ? "jpg" : file.type === "image/png" ? "png" : "webp";
-      const path = `${businessId}/${purpose}-${crypto.randomUUID()}.${ext}`;
+      const path = `${businessId}/product-${crypto.randomUUID()}.${ext}`;
       const { error: uploadError } = await db.storage.from("sen-ai-shop-images").upload(path, file, { contentType: file.type, cacheControl: "3600" });
       if (uploadError) throw uploadError;
       const { data } = db.storage.from("sen-ai-shop-images").getPublicUrl(path);
@@ -49,7 +49,7 @@ export default function StoreManager({ businessId, onClose }: { businessId: stri
   async function uploadProductPhotos(files: FileList | null) {
     if (!files?.length) return;
     if (draft.image_urls.length + files.length > 10) { setError("Each product can have up to 10 photos."); return; }
-    for (const file of Array.from(files)) await uploadImage(file, "product");
+    for (const file of Array.from(files)) await uploadImage(file);
   }
   async function saveProfile(e: FormEvent) {
     e.preventDefault(); setBusy(true); setNotice(""); setError("");
