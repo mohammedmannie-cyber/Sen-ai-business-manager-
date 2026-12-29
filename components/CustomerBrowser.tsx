@@ -13,6 +13,9 @@ type Shop = {
   city: string | null;
   country: string | null;
   profile_image_url: string | null;
+  shop_verification_status?: string;
+  shop_latitude?: number | null;
+  shop_longitude?: number | null;
 };
 type ShopProduct = {
   id: string;
@@ -35,6 +38,9 @@ type ShopDetail = {
   profile_image_url: string | null;
   currency_code: string;
   products: ShopProduct[];
+  shop_verification_status?: string;
+  shop_latitude?: number | null;
+  shop_longitude?: number | null;
 };
 
 function ProductTile({ product, currency, quantity, onChangeQuantity }: { product: ShopProduct; currency: string; quantity: number; onChangeQuantity: (delta: number) => void }) {
@@ -301,7 +307,7 @@ export default function CustomerBrowser({ launchSignal = 0 }: { launchSignal?: n
             ) : selected ? (
               <>
                 <button type="button" onClick={() => setSelected(null)} style={{ border: 0, background: "transparent", color: "#1457e8", padding: "4px 0 12px", cursor: "pointer" }}>← Back to search</button>
-                {selected.profile_image_url && <img src={selected.profile_image_url} alt={selected.business_name} style={{ width: "100%", height: 150, objectFit: "cover", borderRadius: 14, marginBottom: 12 }} />}
+                {selected.profile_image_url && <img src={selected.profile_image_url} alt={selected.business_name} style={{ width: "100%", height: 150, objectFit: "cover", borderRadius: 14, marginBottom: 12 }} />}\n                {selected.shop_verification_status === "verified" && <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",marginBottom:10}}><span style={{background:"#e8f7ee",color:"#137333",padding:"5px 9px",borderRadius:20,fontSize:12,fontWeight:700}}>✓ Verified shop</span>{typeof selected.shop_latitude === "number" && typeof selected.shop_longitude === "number" && <a href={`https://www.google.com/maps/dir/?api=1&destination=${selected.shop_latitude},${selected.shop_longitude}`} target="_blank" rel="noreferrer" style={{color:"#1457e8",fontWeight:700,fontSize:13}}>📍 Directions to verified shop</a>}</div>}
                 <p style={{ color: "#526079" }}>{selected.store_description || selected.business_type}{selected.city ? " · " + selected.city : ""}{selected.country ? " · " + selected.country : ""}</p>
                 {selected.address && <p style={{ margin: "6px 0", fontSize: 14 }}>📍 {selected.address}</p>}
                 {selected.phone && <p style={{ margin: "6px 0", fontSize: 14 }}>☎ {selected.phone}</p>}
@@ -337,7 +343,7 @@ export default function CustomerBrowser({ launchSignal = 0 }: { launchSignal?: n
                 <div style={{ display: "grid", gap: 8, marginTop: 12 }}>
                   {shops.map(shop => <button key={shop.business_id} type="button" onClick={() => void openShop(shop)} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", textAlign: "left", border: "1px solid #e5eaf2", borderRadius: 12, background: "#fff", padding: 10, cursor: "pointer" }}>
                     {shop.profile_image_url ? <img src={shop.profile_image_url} alt="" style={{ width: 48, height: 48, borderRadius: 10, objectFit: "cover" }} /> : <span style={{ width: 48, height: 48, display: "grid", placeItems: "center", borderRadius: 10, background: "#eef4ff", fontSize: 22 }}>🏪</span>}
-                    <span style={{ flex: 1 }}><b style={{ display: "block" }}>{shop.business_name}</b><small style={{ color: "#667085" }}>{shop.business_type}{shop.city ? " · " + shop.city : ""}</small></span><span style={{ color: "#1457e8" }}>›</span>
+                    <span style={{ flex: 1 }}><b style={{ display: "block" }}>{shop.business_name}</b><small style={{ color: "#667085" }}>{shop.business_type}{shop.city ? " · " + shop.city : ""}</small>{shop.shop_verification_status === "verified" && <small style={{display:"block",color:"#137333",fontWeight:700}}>✓ Verified shop</small>}</span><span style={{ color: "#1457e8" }}>›</span>
                   </button>)}
                 </div>
               </>
