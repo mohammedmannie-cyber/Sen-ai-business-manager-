@@ -29,9 +29,7 @@ create table if not exists public.identity_verification_cases (
 create index if not exists identity_verification_cases_queue_idx on public.identity_verification_cases(status,submitted_at);
 alter table public.identity_verification_cases enable row level security;
 revoke all on public.identity_verification_cases from anon,authenticated;
-grant select on public.identity_verification_cases to authenticated;
-drop policy if exists identity_verification_owner_select on public.identity_verification_cases;
-create policy identity_verification_owner_select on public.identity_verification_cases for select to authenticated using (owner_id=(select auth.uid()));
+-- Keep case records and evidence paths inaccessible to client roles; status is surfaced via businesses.
 
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
 values ('identity-verification-private','identity-verification-private',false,5242880,array['image/jpeg'])
