@@ -220,7 +220,8 @@ export default function Home() {
     }
   }
 
-  // Streaming authorization is always tied to the currently selected business workspace. Never silently fall back to an administrator or another owned workspace.\n  const restreamBusiness = isAdmin && activeBusiness?.owner_id === currentUserId ? activeBusiness : null;
+  // Streaming authorization is always tied to the currently selected business workspace. Never silently fall back to an administrator or another owned workspace.
+  const restreamBusiness = isAdmin && activeBusiness?.owner_id === currentUserId ? activeBusiness : null;
 
   async function loadRestreamChannels() {
     if (!restreamBusiness) {
