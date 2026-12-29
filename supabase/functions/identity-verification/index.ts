@@ -44,10 +44,10 @@ Deno.serve(async(req:Request)=>{
    if(!uuid.test(body.caseId??"")||!["verified","rejected"].includes(body.decision))return json({error:"Review input invalid."},400);
    const {data:row,error:re}=await sc.from("identity_verification_cases").select("id,business_id,owner_id,account_code,shop_name_snapshot,status").eq("id",body.caseId).maybeSingle();
    if(re||!row)return json({error:"Case not found."},404);if(row.status!=="pending")return json({error:"This case was already reviewed."},409);
-   const note=typeof body.notes==="string"?body.notes.slice(0,500):"";
+   const note=typeof body.notes==="string"?body.notes.slice(0,500).replace(/\\b\\d{6,}\\b/g,"[redacted number]"):"";
    const pdf=await PDFDocument.create();const page=pdf.addPage([595,842]);const font=await pdf.embedFont(StandardFonts.Helvetica);const title=await pdf.embedFont(StandardFonts.HelveticaBold);
    page.drawText("SEN AI — Identity Verification Record",{x:48,y:790,size:18,font:title});
-   const lines=["Account code: "+String(row.account_code??"").slice(0,100),"Shop name: "+String(row.shop_name_snapshot??"").slice(0,160),"Verification result: "+body.decision,"Reviewed at (UTC): "+new Date().toISOString(),"Reviewer account: "+user.id,"Review notes: "+note,"Evidence: ID front, ID back, and selfie submitted; evidence is not embedded in this document.","ID number: Not included."];
+   const lines=["Account code: "+String(row.account_code??"").slice(0,100),"Shop name: "+String(row.shop_name_snapshot??"").slice(0,160),"Verification result: "+body.decision,"Reviewed at (UTC): "+new Date().toISOString(),"Review authority: SEN AI authorized administrator","Review notes: "+note,"Evidence: ID front, ID back, and selfie submitted; evidence is not embedded in this document.","ID number: Not included."];
    let y=745;for(const line of lines){page.drawText(line,{x:48,y,size:11,font});y-=32;}
    const pdfBytes=await pdf.save();const docPath=row.business_id+"/"+row.id+"/verification-record.pdf";
    const {error:docErr}=await sc.storage.from("identity-verification-documents").upload(docPath,pdfBytes,{contentType:"application/pdf",upsert:false});
