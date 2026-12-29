@@ -52,5 +52,15 @@ values ('shop-verification-private','shop-verification-private',false,5242880,ar
 on conflict (id) do update set public=false, file_size_limit=5242880, allowed_mime_types=array['image/jpeg'];
 
 drop policy if exists "Owners direct upload shop verification photos" on storage.objects;
-drop policy if exists "Owners read shop verification photos" on storage.objects;
--- Deliberately no authenticated storage write policy. The Edge Function writes with service role after validating the owner and payload.
+drop policy if exists "sen-ai-shop-images owner upload" on storage.objects;
+-- The legacy shared bucket remains available for product photos only. Shop profile and verification photos must go through the camera capture Edge Function.
+create policy "Owners upload product photos only"
+  on storage.objects for insert to authenticated
+  with check (
+    bucket_id = 'sen-ai-shop-images'
+    and split_part(name, '/', 1)::uuid in (
+      select b.id from public.businesses b where b.owner_id = auth.uid()
+    )
+    and split_part(name, '/', 2) like 'product-%'
+  );
+-- No client INSERT/UPDATE/DELETE policies exist for the private verification bucket.
