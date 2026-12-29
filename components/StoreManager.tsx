@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 type Product = { id: string; name: string; description: string; price: number; currency_code: string; image_url: string | null; is_active: boolean };
@@ -16,47 +16,50 @@ export default function StoreManager({ businessId, onClose }: { businessId: stri
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [profileCameraOpen, setProfileCameraOpen] = useState(false);
+  const [verificationCameraOpen, setVerificationCameraOpen] = useState(false);
+  const [verificationStatus, setVerificationStatus] = useState("pending_verification");
   async function load() {
     setError("");
     const [p, prods, b] = await Promise.all([
       db.from("business_profiles").select("store_description,address,city,phone,currency_code,store_enabled").eq("business_id", businessId).maybeSingle(),
       db.from("business_products").select("id,name,description,price,currency_code,image_url,is_active").eq("business_id", businessId).order("created_at", { ascending: false }),
-      db.from("businesses").select("name,profile_image_url").eq("id", businessId).single()
+      db.from("businesses").select("name,profile_image_url,shop_verification_status").eq("id", businessId).single()
     ]);
     if (p.error || prods.error || b.error) { setError(p.error?.message || prods.error?.message || b.error?.message || "Could not load shop."); return; }
     if (p.data) { setProfile(p.data as Profile); setProfileSaved(true); setEditingProfile(false); }
     setProducts((prods.data || []) as Product[]);
     setPhoto(b.data?.profile_image_url || "");
     setShopName(b.data?.name || "");
+    setVerificationStatus(b.data?.shop_verification_status || "pending_verification");
   }
   useEffect(() => { void load(); }, [businessId]);
-  async function uploadImage(file: File, purpose: "shop" | "product") {
+  async function uploadImage(file: File) {
     setBusy(true); setNotice(""); setError("");
     try {
       if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) throw new Error("Choose a JPG, PNG, or WEBP image.");
       if (file.size > 5 * 1024 * 1024) throw new Error("Image must be 5 MB or smaller.");
       const ext = file.type === "image/jpeg" ? "jpg" : file.type === "image/png" ? "png" : "webp";
-      const path = `${businessId}/${purpose}-${crypto.randomUUID()}.${ext}`;
+      const path = `${businessId}/product-${crypto.randomUUID()}.${ext}`;
       const { error: uploadError } = await db.storage.from("sen-ai-shop-images").upload(path, file, { contentType: file.type, cacheControl: "3600" });
       if (uploadError) throw uploadError;
       const { data } = db.storage.from("sen-ai-shop-images").getPublicUrl(path);
-      if (purpose === "shop") setPhoto(data.publicUrl);
-      else setDraft(current => ({ ...current, image_url: current.image_url || data.publicUrl, image_urls: [...current.image_urls, data.publicUrl].slice(0, 10) }));
-      setNotice(purpose === "shop" ? "Profile photo uploaded. Tap Save shop profile." : "Product photo uploaded. Add this product to save its photo gallery.");
+      setDraft(current => ({ ...current, image_url: current.image_url || data.publicUrl, image_urls: [...current.image_urls, data.publicUrl].slice(0, 10) }));
+      setNotice("Product photo uploaded. Add this product to save its photo gallery.");
     } catch (e) { setError(e instanceof Error ? e.message : "Image upload failed."); }
     finally { setBusy(false); }
   }
   async function uploadProductPhotos(files: FileList | null) {
     if (!files?.length) return;
     if (draft.image_urls.length + files.length > 10) { setError("Each product can have up to 10 photos."); return; }
-    for (const file of Array.from(files)) await uploadImage(file, "product");
+    for (const file of Array.from(files)) await uploadImage(file);
   }
   async function saveProfile(e: FormEvent) {
     e.preventDefault(); setBusy(true); setNotice(""); setError("");
     try {
       const { error: profileError } = await db.from("business_profiles").upsert({ business_id: businessId, store_description: profile.store_description, address: profile.address, city: profile.city, phone: profile.phone, currency_code: profile.currency_code.toUpperCase(), store_enabled: profile.store_enabled }, { onConflict: "business_id" });
       if (profileError) throw profileError;
-      const { error: photoError } = await db.from("businesses").update({ name: shopName.trim(), profile_image_url: photo.trim() || null }).eq("id", businessId);
+      const { error: photoError } = await db.from("businesses").update({ name: shopName.trim() }).eq("id", businessId);
       if (!shopName.trim()) throw new Error("Enter your shop name.");
       if (photoError) throw photoError;
       setProfileSaved(true);
@@ -92,7 +95,7 @@ export default function StoreManager({ businessId, onClose }: { businessId: stri
     <form onSubmit={saveProfile} style={{ display: "grid", gap: 10 }}>
       <label>Shop name<input required maxLength={160} value={shopName} onChange={e => setShopName(e.target.value)} placeholder="Enter your shop name" /></label>
       <label>Shop description<textarea value={profile.store_description || ""} onChange={e => setProfile({ ...profile, store_description: e.target.value })} maxLength={1200} placeholder="Describe your shop" /></label>
-      <label>Upload shop profile image (JPG, PNG, WEBP · max 5 MB)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => { const file = e.target.files?.[0]; if (file) void uploadImage(file, "shop"); }} /></label>{photo && <img src={photo} alt="Shop profile preview" style={{ width: 160, height: 160, objectFit: "cover", borderRadius: 16 }} />}
+      <label>Shop profile photo — camera capture only (daylight; no paper/printed photos)</label><button type="button" onClick={() => setProfileCameraOpen(v => !v)} disabled={busy}>{profileCameraOpen ? "Close camera" : "Open camera to capture shop photo"}</button>{profileCameraOpen && <CameraCapture onCapture={async (dataUrl, capturedAt) => { setBusy(true); setError(""); setNotice(""); try { const photoBase64 = dataUrl.split(",")[1] || ""; const { data, error: fnError } = await db.functions.invoke("shop-verification", { body: { action: "profile_photo", businessId, photoBase64 } }); if (fnError || data?.error) throw new Error(data?.error || fnError?.message || "Profile photo rejected."); setPhoto(data.photoUrl); setNotice("Shop photo accepted by server and saved."); setProfileCameraOpen(false); } catch (e) { setError(e instanceof Error ? e.message : "Camera photo rejected."); } finally { setBusy(false); } }} />}{photo && <img src={photo} alt="Shop profile preview" style={{ width: 160, height: 160, objectFit: "cover", borderRadius: 16 }} />}
       <label>Address<input value={profile.address || ""} onChange={e => setProfile({ ...profile, address: e.target.value })} maxLength={300} /></label>
       <label>City<input value={profile.city || ""} onChange={e => setProfile({ ...profile, city: e.target.value })} maxLength={100} /></label>
       <label>Phone<input value={profile.phone || ""} onChange={e => setProfile({ ...profile, phone: e.target.value })} maxLength={30} /></label>
@@ -102,7 +105,7 @@ export default function StoreManager({ businessId, onClose }: { businessId: stri
     </form>
 
     </> : <div style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap"}}><p>Shop profile saved to your account.</p><button type="button" onClick={()=>setEditingProfile(true)}>Edit profile</button><button type="button" onClick={onClose}>Close settings</button></div>}
-    {profileSaved ? <><hr/><h3>Add product one by one</h3><p>Enter each product name and its own price, then tap Add product to save it separately.</p>
+    {profileSaved ? <><hr/><section style={{display:"grid",gap:10}}><h3>Shop GPS verification</h3><p>Capture a fresh daylight storefront photo using the camera and your device GPS. Paper/printed photos and night/dark captures are rejected. Admin approval is required.</p><p><b>Status:</b> {verificationStatus.replaceAll("_"," ")}</p><button type="button" disabled={busy} onClick={() => setVerificationCameraOpen(v => !v)}>{verificationCameraOpen ? "Close verification camera" : "Capture shop photo and GPS for verification"}</button>{verificationCameraOpen && <CameraCapture onCapture={async (dataUrl,capturedAt) => { setBusy(true); setError(""); setNotice(""); try { if (!navigator.geolocation) throw new Error("GPS is not available on this device."); const position = await new Promise<GeolocationPosition>((resolve,reject) => navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:20000,maximumAge:0})); const {data,error:fnError}=await db.functions.invoke("shop-verification",{body:{action:"submit",businessId,latitude:position.coords.latitude,longitude:position.coords.longitude,accuracyM:position.coords.accuracy,capturedAt,photoBase64:dataUrl.split(",")[1]||""}}); if(fnError||data?.error) throw new Error(data?.error||fnError?.message||"Verification submission rejected."); setVerificationStatus(data.status||"pending_verification"); setNotice("Shop GPS verification submitted. It is waiting for admin review."); setVerificationCameraOpen(false); } catch(e) { setError(e instanceof Error ? e.message : "Verification failed."); } finally { setBusy(false); } }} />}</section><hr/><h3>Add product one by one</h3><p>Enter each product name and its own price, then tap Add product to save it separately.</p>
     <form onSubmit={addProduct} style={{ display: "grid", gap: 10 }}>
       <input required maxLength={160} placeholder="Product name" value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })}/>
       <textarea maxLength={1000} placeholder="Product description" value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })}/>
@@ -120,4 +123,14 @@ export default function StoreManager({ businessId, onClose }: { businessId: stri
     </> : <p>Save your shop profile first to unlock adding products.</p>}
     {notice && <p className="sen-message" role="status">{notice}</p>}{error && <p className="sen-error" role="alert">{error}</p>}
   </div>;
+}
+
+
+function CameraCapture({ onCapture }: { onCapture: (dataUrl: string, capturedAt: string) => void | Promise<void> }) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const [cameraError,setCameraError] = useState("");
+  useEffect(() => { let active=true; void (async()=>{ try { const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}},audio:false}); if(!active){stream.getTracks().forEach(t=>t.stop());return;} streamRef.current=stream; if(videoRef.current){videoRef.current.srcObject=stream; await videoRef.current.play();} } catch { if(active) setCameraError("Camera permission is required. Please allow camera access and try again."); } })(); return ()=>{active=false;streamRef.current?.getTracks().forEach(t=>t.stop());streamRef.current=null;}; },[]);
+  function capture(){ const video=videoRef.current; if(!video||video.videoWidth<1||video.videoHeight<1){setCameraError("Camera is not ready yet.");return;} const canvas=document.createElement("canvas"); canvas.width=video.videoWidth;canvas.height=video.videoHeight; const context=canvas.getContext("2d"); if(!context){setCameraError("Could not capture the camera image.");return;} context.drawImage(video,0,0); const dataUrl=canvas.toDataURL("image/jpeg",0.88); void onCapture(dataUrl,new Date().toISOString()); }
+  return <div style={{display:"grid",gap:8}}>{cameraError&&<p className="sen-error" role="alert">{cameraError}</p>}<video ref={videoRef} autoPlay playsInline muted style={{width:"100%",maxWidth:520,aspectRatio:"4/3",objectFit:"cover",borderRadius:12,background:"#111"}}/><button type="button" className="sen-primary" onClick={capture}>Capture photo</button><small>Use the live camera view only. Gallery selection is disabled.</small></div>;
 }
