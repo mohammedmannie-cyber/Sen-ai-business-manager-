@@ -1,9 +1,9 @@
 "use client";
-import {useCallback,useEffect,useState} from "react";
+import {useCallback,useEffect,useMemo,useState} from "react";
 import {createClient} from "@/lib/supabase/client";
 type Case={id:string;business_id:string;account_code:string;shop_name_snapshot:string;submitted_at:string;status:string;evidence:{front:string|null;back:string|null;selfie:string|null}};
 export default function IdentityVerificationAdmin(){
- const db=createClient();const [rows,setRows]=useState<Case[]>([]),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notes,setNotes]=useState<Record<string,string>>({}),[notice,setNotice]=useState("");
+ const db=useMemo(()=>createClient(),[]);const [rows,setRows]=useState<Case[]>([]),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notes,setNotes]=useState<Record<string,string>>({}),[notice,setNotice]=useState("");
  const refresh=useCallback(async()=>{setBusy(true);setError("");try{const {data,error:fnError}=await db.functions.invoke("identity-verification",{body:{action:"admin_queue"}});if(fnError||data?.error)throw new Error(data?.error||fnError?.message||"Queue failed.");setRows(data.queue||[]);}catch(e){setError(e instanceof Error?e.message:"Queue load failed.");}finally{setBusy(false);}},[db]);
  useEffect(()=>{void refresh();},[refresh]);
  async function review(row:Case,decision:"verified"|"rejected"){setBusy(true);setError("");setNotice("");try{const {data,error:fnError}=await db.functions.invoke("identity-verification",{body:{action:"admin_review",caseId:row.id,decision,notes:notes[row.id]||""}});if(fnError||data?.error)throw new Error(data?.error||fnError?.message||"Review failed.");setNotice("Identity review recorded: "+decision+". Private verification record generated.");await refresh();}catch(e){setError(e instanceof Error?e.message:"Review failed.");}finally{setBusy(false);}}
