@@ -73,6 +73,28 @@ create policy "Users upload their own business avatar"
     and (storage.foldername(name))[1] = auth.uid()::text
     and split_part(name, '/', 2) not like 'shop-%'
   );
+-- The server-owned shop-* avatar objects cannot be overwritten or removed by clients.
+drop policy if exists "Users update their own business avatars" on storage.objects;
+create policy "Users update their own business avatars"
+  on storage.objects for update to authenticated
+  using (
+    bucket_id = 'business-avatars'
+    and (storage.foldername(name))[1] = auth.uid()::text
+    and split_part(name, '/', 2) not like 'shop-%'
+  )
+  with check (
+    bucket_id = 'business-avatars'
+    and (storage.foldername(name))[1] = auth.uid()::text
+    and split_part(name, '/', 2) not like 'shop-%'
+  );
+drop policy if exists "Users delete their own business avatar" on storage.objects;
+create policy "Users delete their own business avatar"
+  on storage.objects for delete to authenticated
+  using (
+    bucket_id = 'business-avatars'
+    and (storage.foldername(name))[1] = auth.uid()::text
+    and split_part(name, '/', 2) not like 'shop-%'
+  );
 -- No client INSERT/UPDATE/DELETE policies exist for the private verification bucket.
 
 
