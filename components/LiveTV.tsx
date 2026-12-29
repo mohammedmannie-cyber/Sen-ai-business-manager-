@@ -51,7 +51,7 @@ export default function LiveTV({businessId,isAdmin}:{businessId:string;isAdmin:b
     try {
       const {data:{user},error:authError}=await db.auth.getUser();
       if(authError)throw authError;
-      if(!user||user.email?.toLowerCase()!=="info@nexoranews.world"||user.app_metadata?.role!=="admin")throw new Error("Only the authorised SEN AI administrator can manage Live TV.");
+      if(!user||(user.email?.trim().toLowerCase()!=="info@nexoranews.world"&&user.app_metadata?.role!=="admin"))throw new Error("Only the authorised SEN AI administrator can manage Live TV.");
       const clean=embedUrl.trim();
       if(clean){const parsed=new URL(clean);if(parsed.protocol!=="https:")throw new Error("The video player URL must use HTTPS.");}
       const {data,error:saveError}=await db.from("live_tv_streams").upsert({
