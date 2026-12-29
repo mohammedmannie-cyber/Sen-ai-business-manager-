@@ -39,6 +39,7 @@ export default function StoreManager({ businessId, onClose }: { businessId: stri
   useEffect(() => () => { streamRef.current?.getTracks().forEach(track => track.stop()); }, []);
   async function startCamera(mode: "profile" | "verification") {
     setCameraError("");
+    setCameraMode(mode);
     if (!navigator.mediaDevices?.getUserMedia) { setCameraError("Camera access is not available in this browser. Use HTTPS and allow camera access."); return; }
     try {
       streamRef.current?.getTracks().forEach(track => track.stop());
