@@ -64,6 +64,15 @@ create policy "Owners upload product photos only"
     and exists (select 1 from public.businesses b where b.id::text = split_part(name, '/', 1) and b.owner_id = auth.uid())
     and split_part(name, '/', 2) like 'product-%'
   );
+-- Preserve ordinary business-avatar uploads, but reserve the shop-* path prefix for the server-side camera route.
+drop policy if exists "Users upload their own business avatar" on storage.objects;
+create policy "Users upload their own business avatar"
+  on storage.objects for insert to authenticated
+  with check (
+    bucket_id = 'business-avatars'
+    and (storage.foldername(name))[1] = auth.uid()::text
+    and split_part(name, '/', 2) not like 'shop-%'
+  );
 -- No client INSERT/UPDATE/DELETE policies exist for the private verification bucket.
 
 
