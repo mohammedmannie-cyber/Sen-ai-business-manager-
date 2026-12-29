@@ -31,6 +31,8 @@ function formatInboxContent(value: unknown): string {
     .trim();
 }
 
+function isAuthorizedAdmin(user: { email?: string | null; app_metadata?: Record<string, unknown> | null } | null | undefined): boolean { return user?.email?.trim().toLowerCase() === "info@nexoranews.world" && user.app_metadata?.role === "admin"; }
+
 function parseBranch(value: unknown): Record<string, unknown> | null { if (value && typeof value === "object" && !Array.isArray(value)) return value as Record<string, unknown>; if (typeof value === "string") { try { const parsed=JSON.parse(value); return parsed && typeof parsed === "object" ? parsed as Record<string, unknown> : null; } catch { return null; } } return null; }
 
 function renderKnowledgeValue(value: unknown): ReactNode {
@@ -104,7 +106,7 @@ export default function Home() {
     const {data:{user},error:authError}=await db.auth.getUser();
     if(authError) {setError(authError.message);return;}
     if(!user) {setSessionReady(true);return;}
-    setUserEmail(user.email??"");setCurrentUserId(user.id);setIsAdmin(user.email?.toLowerCase()==="info@nexoranews.world"&&user.app_metadata?.role==="admin");
+    setUserEmail(user.email??"");setCurrentUserId(user.id);setIsAdmin(isAuthorizedAdmin(user));
     // Restrict workspaces to this user: owned businesses plus inbox memberships.
     const {data:memberships,error:membershipError}=await db.from("business_inbox_members").select("business_id").eq("user_id",user.id);
     if(membershipError){setError(membershipError.message);setSessionReady(true);return;}
@@ -120,7 +122,7 @@ export default function Home() {
     rows.sort((a,b)=>Number(b.owner_id===user.id)-Number(a.owner_id===user.id)||Date.parse(a.created_at)-Date.parse(b.created_at));
     setBusinesses(rows);
     const ownedBusiness=rows.find(item=>item.owner_id===user.id)??null;
-    setActiveBusiness(ownedBusiness??rows[0]??null);const restreamResult=new URLSearchParams(window.location.search).get("restream");const adminAccess=user.email?.toLowerCase()==="info@nexoranews.world"&&user.app_metadata?.role==="admin";setPage(restreamResult&&adminAccess?"live-streaming":"home");if(restreamResult){setMessage(restreamResult==="connected"?"Restream connected successfully.":"Restream connection did not complete. Please try again.");window.history.replaceState({}, "", window.location.pathname);}setWebsite(rows[0]?.website??"");setKnowledge(rows[0]?.knowledge??null);setSessionReady(true);
+    setActiveBusiness(ownedBusiness??rows[0]??null);const restreamResult=new URLSearchParams(window.location.search).get("restream");const adminAccess=isAuthorizedAdmin(user);setPage(restreamResult&&adminAccess?"live-streaming":"home");if(restreamResult){setMessage(restreamResult==="connected"?"Restream connected successfully.":"Restream connection did not complete. Please try again.");window.history.replaceState({}, "", window.location.pathname);}setWebsite(rows[0]?.website??"");setKnowledge(rows[0]?.knowledge??null);setSessionReady(true);
   }
 
   useEffect(()=> {
