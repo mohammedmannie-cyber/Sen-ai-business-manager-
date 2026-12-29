@@ -1,0 +1,25 @@
+name: SEN AI Branch Build
+
+on:
+  push:
+    branches:
+      - fix/luxury-black-gold-login
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Build application
+        run: npm run build
+        env:
+          # Build-time placeholders only; production uses the real Render environment variables.
+          NEXT_PUBLIC_SUPABASE_URL: https://build-placeholder.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_build_placeholder
