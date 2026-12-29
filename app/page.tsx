@@ -378,6 +378,14 @@ export default function Home() {
     <main className="sen-main">
       {page==="home"&&<section className="sen-page">
         <div className="sen-card sen-hero"><div className="sen-hero-robot"><img src={ROBOT} alt="SEN AI robot" /></div><div><h1>Welcome back!</h1><p>Your AI Business Manager is here to help your business grow.</p></div></div>
+        <section className="sen-card" style={{marginTop:14}}>
+          <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,marginBottom:10}}><h2 style={{margin:0}}>📺 Live TV</h2><span style={{fontSize:12,fontWeight:700,color:"#64748b"}}>LIVE BROADCAST</span></div>
+          <div style={{width:"100%",aspectRatio:"16 / 9",minHeight:190,background:"#080b12",borderRadius:14,display:"grid",placeItems:"center",padding:18,textAlign:"center",color:"#fff",boxSizing:"border-box"}}>
+            <div><div style={{fontSize:46,marginBottom:8}}>📺</div><b style={{fontSize:18}}>No live broadcast right now</b><p style={{color:"#cbd5e1",fontSize:13,margin:"8px auto 0",maxWidth:420}}>When the live broadcast player is connected, your live programme will appear here.</p></div>
+          </div>
+          {isAdmin&&<button type="button" onClick={()=>go("live-streaming")} style={{marginTop:12,width:"auto",padding:"9px 14px"}}>🔴 Open Live Streaming controls</button>}
+        </section>
+        {activeBusiness&&<ProgrammesFeed businessId={activeBusiness.id} isAdmin={isAdmin}/>}
         {!activeBusiness?<div className="sen-card"><h2>Set up your business</h2><p>Add your business details to start using SEN AI.</p><form className="sen-setup" onSubmit={saveBusiness}><input placeholder="Business name" value={businessName} onChange={e=>setBusinessName(e.target.value)} required/><input placeholder="Business type (shop, restaurant…)" value={businessType} onChange={e=>setBusinessType(e.target.value)} required/><input type="url" placeholder="Website URL (optional)" value={website} onChange={e=>setWebsite(e.target.value)}/><button className="sen-primary" disabled={loading}>{loading?"Saving…":"Save business"}</button></form></div>:<><div className="sen-card sen-row"><div><h2>No data yet</h2><small>Customer growth</small></div><button onClick={()=>go("reports")}>View analytics</button></div>
         <div className="sen-grid"><div className="sen-stat blue">💬 New messages<strong>0</strong></div><button type="button" className="sen-stat green" onClick={()=>go("orders")} style={{textAlign:"left",cursor:"pointer"}} aria-label="Open pending orders">🛒 New orders<strong>{pendingOrderCount}</strong><small>Pending · Tap to review</small></button><div className="sen-stat orange">📅 Reservations<strong>0</strong></div><div className="sen-stat purple">👥 Customers<strong>0</strong></div></div>
         <div className="sen-card"><h2>Inbox</h2><p>No data yet</p><button onClick={()=>go("inbox")}>View all</button></div>
@@ -390,6 +398,6 @@ export default function Home() {
       {error&&<p className="sen-error" role="alert">{error}</p>}{message&&<p className="sen-message" role="status">{message}</p>}
     </main>
     <CustomerBrowser />
-    <nav className="sen-nav">{(["home","inbox","live-streaming","reports","menu"] as Page[]).filter(p=>isAdmin||p!=="live-streaming").map((p)=> <button className={page===p?"on":""} key={p} onClick={()=>go(p)}>{p==="home"?"🏠":p==="inbox"?"📥":p==="live-streaming"?"🔴":p==="reports"?"📊":"☰"}<br/>{labels[p]}</button>)}</nav>
+    <nav className="sen-nav">{(["home","inbox","reports"] as Page[]).map((p)=> <button className={page===p?"on":""} key={p} onClick={()=>go(p)}>{p==="home"?"📥":p==="inbox"?"📊":"☰"}<br/>{p==="home"?"Home":p==="inbox"?"Unit Box":"Reports"}</button>)}</nav>
   </div>;
 }
