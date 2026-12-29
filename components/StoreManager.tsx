@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 type Product = { id: string; name: string; description: string; price: number; currency_code: string; image_url: string | null; is_active: boolean };
@@ -8,6 +8,11 @@ export default function StoreManager({ businessId, onClose }: { businessId: stri
   const db = createClient();
   const [profile, setProfile] = useState<Profile>({ store_description: "", address: "", city: "", phone: "", currency_code: "XOF", store_enabled: true });
   const [photo, setPhoto] = useState("");
+  const [cameraMode, setCameraMode] = useState<"profile" | "verification" | null>(null);
+  const [cameraError, setCameraError] = useState("");
+  const [verificationStatus, setVerificationStatus] = useState("pending_verification");
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   const [profileSaved, setProfileSaved] = useState(false);
   const [editingProfile, setEditingProfile] = useState(true);
   const [shopName, setShopName] = useState("");
@@ -21,15 +26,79 @@ export default function StoreManager({ businessId, onClose }: { businessId: stri
     const [p, prods, b] = await Promise.all([
       db.from("business_profiles").select("store_description,address,city,phone,currency_code,store_enabled").eq("business_id", businessId).maybeSingle(),
       db.from("business_products").select("id,name,description,price,currency_code,image_url,is_active").eq("business_id", businessId).order("created_at", { ascending: false }),
-      db.from("businesses").select("name,profile_image_url").eq("id", businessId).single()
+      db.from("businesses").select("name,profile_image_url,shop_verification_status").eq("id", businessId).single()
     ]);
     if (p.error || prods.error || b.error) { setError(p.error?.message || prods.error?.message || b.error?.message || "Could not load shop."); return; }
     if (p.data) { setProfile(p.data as Profile); setProfileSaved(true); setEditingProfile(false); }
     setProducts((prods.data || []) as Product[]);
     setPhoto(b.data?.profile_image_url || "");
+    setVerificationStatus(b.data?.shop_verification_status || "pending_verification");
     setShopName(b.data?.name || "");
   }
   useEffect(() => { void load(); }, [businessId]);
+  useEffect(() => () => { streamRef.current?.getTracks().forEach(track => track.stop()); }, []);
+  async function startCamera(mode: "profile" | "verification") {
+    setCameraError("");
+    if (!navigator.mediaDevices?.getUserMedia) { setCameraError("Camera access is not available in this browser. Use HTTPS and allow camera access."); return; }
+    try {
+      streamRef.current?.getTracks().forEach(track => track.stop());
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 960 } } });
+      streamRef.current = stream;
+      setCameraMode(mode);
+      window.setTimeout(() => { if (videoRef.current) { videoRef.current.srcObject = stream; void videoRef.current.play(); } }, 50);
+    } catch { setCameraError("Camera permission is required. Gallery uploads are not accepted for shop photos."); }
+  }
+  function closeCamera() {
+    streamRef.current?.getTracks().forEach(track => track.stop());
+    streamRef.current = null;
+    setCameraMode(null);
+  }
+  async function captureCameraPhoto() {
+    const video = videoRef.current;
+    if (!video || !video.videoWidth || !video.videoHeight) { setCameraError("Camera is not ready. Please try again."); return; }
+    setBusy(true); setCameraError(""); setNotice("");
+    try {
+      const canvas = document.createElement("canvas");
+      const scale = Math.min(1, 1600 / video.videoWidth);
+      canvas.width = Math.round(video.videoWidth * scale);
+      canvas.height = Math.round(video.videoHeight * scale);
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Camera capture failed.");
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error("Could not process camera photo.")), "image/jpeg", 0.88));
+      if (cameraMode === "profile") {
+        await uploadImage(new File([blob], "shop-camera.jpg", { type: "image/jpeg" }), "shop");
+        closeCamera();
+        return;
+      }
+      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+        if (!navigator.geolocation) { reject(new Error("Location permission is required for shop verification.")); return; }
+        navigator.geolocation.getCurrentPosition(resolve, () => reject(new Error("Could not get your GPS location. Enable location access and try again.")), { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+      });
+      if (position.coords.accuracy > 50) throw new Error("GPS accuracy is too low. Move outdoors and retry until accuracy is 50 metres or better.");
+      const base64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Could not read camera photo."));
+        reader.onerror = () => reject(new Error("Could not read camera photo."));
+        reader.readAsDataURL(blob);
+      });
+      const { data, error: invokeError } = await db.functions.invoke("shop-verification", { body: {
+        action: "submit", business_id: businessId, image_base64: base64,
+        latitude: position.coords.latitude, longitude: position.coords.longitude,
+        accuracy_m: position.coords.accuracy, captured_at: new Date().toISOString()
+      }});
+      if (invokeError) {
+        let detail: any = null; try { detail = await invokeError.context?.json?.(); } catch {}
+        throw new Error(detail?.error || invokeError.message || "Verification could not be submitted.");
+      }
+      if (data?.error) throw new Error(String(data.error));
+      setVerificationStatus("pending_verification");
+      setNotice("Verification photo submitted. Your shop is pending review.");
+      closeCamera();
+      await load();
+    } catch (e) { setCameraError(e instanceof Error ? e.message : "Camera verification failed."); }
+    finally { setBusy(false); }
+  }
   async function uploadImage(file: File, purpose: "shop" | "product") {
     setBusy(true); setNotice(""); setError("");
     try {
@@ -92,7 +161,7 @@ export default function StoreManager({ businessId, onClose }: { businessId: stri
     <form onSubmit={saveProfile} style={{ display: "grid", gap: 10 }}>
       <label>Shop name<input required maxLength={160} value={shopName} onChange={e => setShopName(e.target.value)} placeholder="Enter your shop name" /></label>
       <label>Shop description<textarea value={profile.store_description || ""} onChange={e => setProfile({ ...profile, store_description: e.target.value })} maxLength={1200} placeholder="Describe your shop" /></label>
-      <label>Upload shop profile image (JPG, PNG, WEBP · max 5 MB)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => { const file = e.target.files?.[0]; if (file) void uploadImage(file, "shop"); }} /></label>{photo && <img src={photo} alt="Shop profile preview" style={{ width: 160, height: 160, objectFit: "cover", borderRadius: 16 }} />}
+      <div style={{display:"grid",gap:8}}><b>Shop profile picture</b><p style={{margin:0,fontSize:13,color:"#667085"}}>Take a new storefront photo with your phone camera. Gallery uploads are disabled for this photo.</p><button type="button" onClick={()=>void startCamera("profile")} disabled={busy}>📷 Take shop profile photo</button>{photo && <img src={photo} alt="Shop profile preview" style={{ width: 160, height: 160, objectFit: "cover", borderRadius: 16 }} />}</div><div style={{display:"grid",gap:8,padding:12,border:"1px solid #e5eaf2",borderRadius:12}}><b>Shop location verification</b><small>Status: {verificationStatus.replaceAll("_"," ")}</small><p style={{margin:0,fontSize:13,color:"#667085"}}>Take a separate fresh camera photo at the shop. GPS accuracy must be 50 metres or better.</p><button type="button" onClick={()=>void startCamera("verification")} disabled={busy}>📍 Capture verification photo</button></div>
       <label>Address<input value={profile.address || ""} onChange={e => setProfile({ ...profile, address: e.target.value })} maxLength={300} /></label>
       <label>City<input value={profile.city || ""} onChange={e => setProfile({ ...profile, city: e.target.value })} maxLength={100} /></label>
       <label>Phone<input value={profile.phone || ""} onChange={e => setProfile({ ...profile, phone: e.target.value })} maxLength={30} /></label>
@@ -118,6 +187,7 @@ export default function StoreManager({ businessId, onClose }: { businessId: stri
       <button type="button" onClick={() => void toggleProduct(item)}>{item.is_active ? "Hide" : "Show"}</button><button type="button" onClick={() => void removeProduct(item)}>Delete</button>
     </div>)}
     </> : <p>Save your shop profile first to unlock adding products.</p>}
+    {cameraMode && <div role="dialog" aria-modal="true" aria-label="Camera capture" style={{position:"fixed",inset:0,zIndex:3000,background:"#000e",display:"grid",placeItems:"center",padding:16}}><div style={{width:"min(520px,100%)",background:"#fff",color:"#101828",borderRadius:16,padding:14,display:"grid",gap:10}}><b>{cameraMode === "profile" ? "Take shop profile picture" : "Take shop verification photo"}</b><video ref={videoRef} autoPlay playsInline muted style={{width:"100%",maxHeight:"60vh",background:"#111",borderRadius:12,objectFit:"cover"}}/><small>Camera capture only. Do not leave this screen while taking the photo.</small>{cameraError && <p role="alert" style={{color:"#b42318",margin:0}}>{cameraError}</p>}<div style={{display:"flex",gap:8}}><button type="button" onClick={closeCamera} disabled={busy}>Cancel</button><button type="button" className="sen-primary" onClick={()=>void captureCameraPhoto()} disabled={busy}>{busy ? "Capturing…" : "Capture photo"}</button></div></div></div>}
     {notice && <p className="sen-message" role="status">{notice}</p>}{error && <p className="sen-error" role="alert">{error}</p>}
   </div>;
 }
