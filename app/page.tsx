@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import CustomerBrowser from "@/components/CustomerBrowser";
 import StoreManager from "@/components/StoreManager";
@@ -60,6 +61,7 @@ const labels: Record<Page,string> = {home:"Home",inbox:"Unit Box","live-tv":"Liv
 const STREAMING_PLATFORMS = ["YouTube","Facebook","Instagram","TikTok","Twitch","Kick","LinkedIn","X","Rumble","Telegram","Amazon Live","Bilibili","Dailymotion","Douyu","FC2 Live","Huya","Mixcloud","Naver TV","Nimo TV","Patreon","Picarto.TV","Slack","SOOP","Steam","Substack","Vaughn Live","Breakers.TV","Custom RTMP"];
 
 export default function Home() {
+  const router = useRouter();
   const db = createClient();
   const [sessionReady,setSessionReady] = useState(false);
   const [userEmail,setUserEmail] = useState("");
@@ -378,7 +380,7 @@ export default function Home() {
   const go=(next:Page)=>{if(next==="live-streaming"&&!isAdmin){setError("Live Streaming is restricted to the authorised administrator.");return;}setError("");setPage(next);if(next==="inbox")void refreshInbox();window.scrollTo({top:0,behavior:"smooth"});};
 
   if(!sessionReady)return <div className="sen-mobile-loading">SEN AI 🇸🇳<p>Loading your secure workspace…</p></div>;
-  if(!userEmail)return <><div className="sen-auth" id="auth"><div className="sen-auth-card"><div className="sen-robot"><img src={ROBOT} alt="SEN AI robot" /></div><h1>SEN AI 🇸🇳</h1><p className="sen-muted">Your mobile business manager</p><div className="sen-auth-tabs"><button className={mode==="login"?"active":""} onClick={()=>setMode("login")}>Log in</button><button className={mode==="signup"?"active":""} onClick={()=>setMode("signup")}>Create account</button></div><form onSubmit={authSubmit}><input type="email" autoComplete="email" placeholder="Email" value={email} onChange={e=>setEmail(e.target.value)} required/><input type="password" autoComplete={mode==="login"?"current-password":"new-password"} placeholder="Password (8+ characters)" minLength={8} value={password} onChange={e=>setPassword(e.target.value)} required/><button className="sen-primary" disabled={loading}>{loading?"Please wait…":mode==="login"?"Log in":"Create account"}</button></form>{error&&<p className="sen-error" role="alert">{error}</p>}{message&&<p className="sen-message" role="status">{message}</p>}</div></div><CustomerBrowser launchSignal={browserLaunchSignal} /></>;
+  if(!userEmail){router.replace("/login");return <div className="sen-mobile-loading">SEN AI 🇸🇳<p>Opening secure sign-in…</p></div>;}
 
   return <div className={`sen-app${page==="inbox"?" sen-app-inbox":""}`}>
     <header className="sen-header"><div><b>SEN <i>AI</i></b> 🇸🇳<small>{activeBusiness?.name??"Your business"}</small></div>{businesses.length>1&&<select className="sen-business-switcher" aria-label="Choose business workspace" value={activeBusiness?.id??""} disabled={true} title="Business workspace switching is blocked" onChange={()=>{}}>{businesses.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select>}<div style={{display:"flex",alignItems:"center",gap:5,flexShrink:0}}><button type="button" onClick={()=>setBrowserLaunchSignal(signal=>signal+1)} aria-label="Place Order — open shop browser" title="Place Order" style={{border:0,borderRadius:10,width:34,height:34,padding:0,display:"grid",placeItems:"center",background:"#1457e8",color:"#fff",fontSize:18}}>🛍️</button>{activeBusiness&&currentUserId&&<AgoraCalls db={db} businessId={activeBusiness.id} accountCode={activeBusiness.account_code} userId={currentUserId}/>}<button type="button" className="sen-avatar" aria-label="Open profile settings" title="Profile settings" style={{width:48,height:48,minWidth:48,borderRadius:"50%",overflow:"hidden",padding:0}} onClick={()=>go("settings")}>{activeBusiness?.profile_image_url?<img src={activeBusiness.profile_image_url} alt="Shop profile" style={{width:"100%",height:"100%",objectFit:"cover",borderRadius:"50%"}}/>:"👤"}</button></div></header>
