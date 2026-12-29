@@ -41,6 +41,8 @@ create index if not exists shop_verification_submissions_business_created_idx
   on public.shop_verification_submissions (business_id, server_received_at desc);
 
 alter table public.shop_verification_submissions enable row level security;
+revoke all on table public.shop_verification_submissions from anon, authenticated;
+grant select on table public.shop_verification_submissions to authenticated;
 drop policy if exists "Owners read their shop verification submissions" on public.shop_verification_submissions;
 create policy "Owners read their shop verification submissions"
   on public.shop_verification_submissions for select to authenticated
