@@ -107,14 +107,17 @@ export default function Home() {
     if(authError) {setError(authError.message);return;}
     if(!user) {setSessionReady(true);return;}
     setUserEmail(user.email??"");setCurrentUserId(user.id);setIsAdmin(isAuthorizedAdmin(user));
-    // Restrict workspaces to this user: owned businesses plus inbox memberships.
-    const {data:memberships,error:membershipError}=await db.from("business_inbox_members").select("business_id").eq("user_id",user.id);
-    if(membershipError){setError(membershipError.message);setSessionReady(true);return;}
-    const memberIds=new Set((memberships??[]).map(item=>item.business_id as string));
+    // Authorized admin can view all business workspaces; other users remain scoped to owned/shared workspaces.
     const businessQuery=db.from("businesses").select("id,owner_id,name,business_type,website,knowledge,created_at,profile_image_url,account_code");
-    const scopedQuery=memberIds.size
-      ? businessQuery.or(`owner_id.eq.${user.id},id.in.(${[...memberIds].join(",")})`)
-      : businessQuery.eq("owner_id",user.id);
+    let scopedQuery=businessQuery;
+    if(!isAuthorizedAdmin(user)){
+      const {data:memberships,error:membershipError}=await db.from("business_inbox_members").select("business_id").eq("user_id",user.id);
+      if(membershipError){setError(membershipError.message);setSessionReady(true);return;}
+      const memberIds=new Set((memberships??[]).map(item=>item.business_id as string));
+      scopedQuery=memberIds.size
+        ? businessQuery.or(`owner_id.eq.${user.id},id.in.(${[...memberIds].join(",")})`)
+        : businessQuery.eq("owner_id",user.id);
+    }
     const {data,error:queryError}=await scopedQuery.order("created_at",{ascending:true});
     if(queryError){setError(queryError.message);setSessionReady(true);return;}
     const rows=(data??[]) as Business[];
