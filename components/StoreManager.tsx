@@ -67,7 +67,20 @@ export default function StoreManager({ businessId, onClose }: { businessId: stri
       context.drawImage(video, 0, 0, canvas.width, canvas.height);
       const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error("Could not process camera photo.")), "image/jpeg", 0.88));
       if (cameraMode === "profile") {
-        await uploadImage(new File([blob], "shop-camera.jpg", { type: "image/jpeg" }), "shop");
+        const imageBase64 = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Could not read camera photo."));
+          reader.onerror = () => reject(new Error("Could not read camera photo."));
+          reader.readAsDataURL(blob);
+        });
+        const { data, error: invokeError } = await db.functions.invoke("shop-verification", { body: { action: "profile", business_id: businessId, image_base64: imageBase64 } });
+        if (invokeError) {
+          let detail: any = null; try { detail = await invokeError.context?.json?.(); } catch {}
+          throw new Error(detail?.error || invokeError.message || "Could not save shop profile photo.");
+        }
+        if (data?.error || !data?.profile_image_url) throw new Error(String(data?.error || "Could not save shop profile photo."));
+        setPhoto(data.profile_image_url);
+        setNotice("Shop profile picture saved from the camera.");
         closeCamera();
         return;
       }
