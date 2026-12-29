@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import IdentityVerificationAdmin from "@/components/IdentityVerificationAdmin";
 
 type Submission = {
   id:string; business_id:string; owner_id:string; latitude:number; longitude:number;
@@ -33,7 +34,7 @@ export default function ShopVerificationAdmin() {
     } catch(e) {setError(e instanceof Error?e.message:"Review failed.");}
     finally {setBusy(false);}
   }
-  return <section className="sen-card" style={{display:"grid",gap:12}}>
+  return <><section className="sen-card" style={{display:"grid",gap:12}}>
     <div style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"center",flexWrap:"wrap"}}><h2 style={{margin:0}}>Shop Verification Review</h2><button type="button" onClick={()=>void refresh()} disabled={busy}>{busy?"Loading…":"Refresh queue"}</button></div>
     <p>Review the live storefront photo and GPS evidence. Approve only if the capture is a real shop image in daylight—not a photo of paper, a printed image, or a screen.</p>
     {error&&<p className="sen-error" role="alert">{error}</p>}{notice&&<p className="sen-message" role="status">{notice}</p>}
@@ -45,5 +46,5 @@ export default function ShopVerificationAdmin() {
       <p style={{margin:0}}>Captured: {new Date(item.captured_at).toLocaleString()} · Submitted: {new Date(item.submitted_at).toLocaleString()}</p>
       <div style={{display:"flex",gap:10,flexWrap:"wrap"}}><button className="sen-primary" type="button" disabled={busy||!item.photo_url} onClick={()=>void review(item,"approved")}>Approve verification</button><button type="button" disabled={busy} onClick={()=>void review(item,"rejected")}>Reject photo</button></div>
     </article>)}
-  </section>;
+  </section><IdentityVerificationAdmin/></>;
 }
