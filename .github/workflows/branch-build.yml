@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - fix/luxury-black-gold-login
+      - social-account-admin-approval
 
 jobs:
   build:
