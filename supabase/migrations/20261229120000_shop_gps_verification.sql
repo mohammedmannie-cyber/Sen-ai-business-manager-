@@ -60,9 +60,7 @@ create policy "Owners upload product photos only"
   on storage.objects for insert to authenticated
   with check (
     bucket_id = 'sen-ai-shop-images'
-    and split_part(name, '/', 1)::uuid in (
-      select b.id from public.businesses b where b.owner_id = auth.uid()
-    )
+    and exists (select 1 from public.businesses b where b.id::text = split_part(name, '/', 1) and b.owner_id = auth.uid())
     and split_part(name, '/', 2) like 'product-%'
   );
 -- No client INSERT/UPDATE/DELETE policies exist for the private verification bucket.
