@@ -20,7 +20,7 @@ export default function PromotionBookings({businessId}:{businessId:string}) {
   const [contactName,setContactName]=useState("");
   const [phone,setPhone]=useState("");
   const [notes,setNotes]=useState("");
-  const [bookings,setBookings]=useState<Booking[]>([]);
+  const [bookings,setBookings]=useState<Booking[]>([]);\n  const [isAdmin,setIsAdmin]=useState(false);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [success,setSuccess]=useState("");
@@ -29,7 +29,7 @@ export default function PromotionBookings({businessId}:{businessId:string}) {
     const {data,error}=await db.from("promotion_bookings").select("id,platforms,package_name,campaign_name,status,created_at,budget,duration_days").eq("business_id",businessId).order("created_at",{ascending:false}).limit(50);
     if(error){setError(error.message);return;}setBookings((data??[]) as Booking[]);
   }
-  useEffect(()=>{void load();},[businessId]);
+  useEffect(()=>{void (async()=>{const {data:{user}}=await db.auth.getUser();const role=user?.app_metadata?.role;setIsAdmin(role==="admin"||role==="staff");})();void load();},[businessId,isAdmin]);\n\n  async function changeStatus(id:string,status:string){const {error}=await db.from("promotion_bookings").update({status,updated_at:new Date().toISOString()}).eq("id",id);if(error){setError(error.message);return;}await load();}
 
   async function submit(e:FormEvent){
     e.preventDefault();setError("");setSuccess("");
@@ -46,8 +46,8 @@ export default function PromotionBookings({businessId}:{businessId:string}) {
     finally{setBusy(false);}
   }
   return <section className="sen-card" style={{marginTop:16}}>
-    <h2>Book a Promotion</h2><p>Choose where you want to promote your business, select a package, and send your campaign request to SEN AI Admin/staff for review.</p>
-    <form onSubmit={submit} style={{display:"grid",gap:12}}>
+    <h2>{isAdmin?"Promotion Booking Requests":"Book a Promotion"}</h2><p>{isAdmin?"Review incoming business promotion requests and update their status.":"Choose where you want to promote your business, select a package, and send your campaign request to SEN AI Admin/staff for review."}</p>
+    {!isAdmin&&<form onSubmit={submit} style={{display:"grid",gap:12}}>
       <div><b>Social media platforms *</b><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(135px,1fr))",gap:8,marginTop:8}}>{PLATFORMS.map(p=><label key={p} style={{display:"flex",gap:8,alignItems:"center",padding:10,border:"1px solid #e2e8f0",borderRadius:10,background:platforms.includes(p)?"#eff6ff":"#fff"}}><input type="checkbox" checked={platforms.includes(p)} onChange={e=>setPlatforms(s=>e.target.checked?[...s,p]:s.filter(x=>x!==p))}/>{p}</label>)}</div></div>
       <label>Promotion package *<select required value={packageName} onChange={e=>setPackageName(e.target.value)} style={{display:"block",width:"100%",padding:12,marginTop:5,borderRadius:10,border:"1px solid #cbd5e1"}}>{PACKAGES.map(p=><option key={p}>{p}</option>)}</select><small>Package price and deliverables are confirmed by Admin/staff before approval.</small></label>
       <label>Campaign name *<input required maxLength={120} value={campaignName} onChange={e=>setCampaignName(e.target.value)} placeholder="e.g. Weekend store promotion"/></label>
@@ -61,6 +61,6 @@ export default function PromotionBookings({businessId}:{businessId:string}) {
       <button type="submit" className="sen-primary" disabled={busy||!platforms.length}>{busy?"Submitting…":"Submit promotion booking"}</button>
     </form>
     {error&&<p className="sen-error" role="alert">{error}</p>}{success&&<p className="sen-message" role="status">{success}</p>}
-    <div style={{marginTop:20}}><h3>Your promotion requests</h3>{bookings.length===0?<p>No promotion requests submitted yet.</p>:<div style={{display:"grid",gap:10}}>{bookings.map(b=><article key={b.id} style={{padding:12,border:"1px solid #e2e8f0",borderRadius:12}}><div style={{display:"flex",justifyContent:"space-between",gap:8,flexWrap:"wrap"}}><b>{b.campaign_name}</b><span style={{fontSize:12,fontWeight:700,color:"#2563eb"}}>{STATUS_LABELS[b.status]||b.status}</span></div><p style={{margin:"6px 0"}}>{b.platforms.join(" · ")} — {b.package_name}</p><small>{b.duration_days} days · Budget: {b.budget} · {new Date(b.created_at).toLocaleDateString()}</small></article>)}</div>}</div>
+    <div style={{marginTop:20}}><h3>{isAdmin?"All promotion requests":"Your promotion requests"}</h3>{bookings.length===0?<p>No promotion requests submitted yet.</p>:<div style={{display:"grid",gap:10}}>{bookings.map(b=><article key={b.id} style={{padding:12,border:"1px solid #e2e8f0",borderRadius:12}}><div style={{display:"flex",justifyContent:"space-between",gap:8,flexWrap:"wrap"}}><b>{b.campaign_name}</b><span style={{fontSize:12,fontWeight:700,color:"#2563eb"}}>{STATUS_LABELS[b.status]||b.status}</span></div><p style={{margin:"6px 0"}}>{b.platforms.join(" · ")} — {b.package_name}</p><small>{b.duration_days} days · Budget: {b.budget} · {new Date(b.created_at).toLocaleDateString()}</small>{isAdmin&&<label style={{display:"block",marginTop:8}}>Update status <select value={b.status} onChange={e=>void changeStatus(b.id,e.target.value)} style={{padding:8,borderRadius:8}}>{Object.entries(STATUS_LABELS).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>}</article>)}</div>}</div>
   </section>;
 }
