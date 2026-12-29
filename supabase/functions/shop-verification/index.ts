@@ -49,7 +49,7 @@ Deno.serve(async (req) => {
     let bytes: Uint8Array;
     try { bytes = Uint8Array.from(atob(image.slice("data:image/jpeg;base64,".length)), ch => ch.charCodeAt(0)); }
     catch { return json(400, { error: "Camera photo could not be decoded." }); }
-    if (bytes.byteLength < 1000 || bytes.byteLength > 5 * 1024 * 1024) return json(400, { error: "Photo must be between 1 KB and 5 MB." });
+    if (bytes.byteLength < 1000 || bytes.byteLength > 2 * 1024 * 1024) return json(400, { error: "Shop profile photo must be between 1 KB and 2 MB." });
     const path = auth.user.id + "/shop-" + businessId + "-" + crypto.randomUUID() + ".jpg";
     const { error: uploadError } = await admin.storage.from("business-avatars").upload(path, bytes, { contentType: "image/jpeg", cacheControl: "3600", upsert: false });
     if (uploadError) return json(500, { error: "Could not securely save the camera photo." });
