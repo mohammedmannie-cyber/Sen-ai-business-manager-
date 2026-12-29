@@ -15,7 +15,8 @@ Deno.serve(async(req:Request)=>{
  const uc=createClient(url,anon,{global:{headers:{Authorization:auth}},auth:{persistSession:false,autoRefreshToken:false}});
  const {data:{user},error}=await uc.auth.getUser();if(error||!user)return json({error:"Sign in again."},401);
  const sc=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
- const body=await req.json().catch(()=>null);if(!body||typeof body.action!=="string")return json({error:"Action required."},400);\n if(body.action==="submit"){const total=["idFrontBase64","idBackBase64","selfieBase64"].reduce((n,k)=>n+(typeof body[k]==="string"?body[k].length:0),0);if(total>5*1024*1024)return json({error:"Evidence payload is too large. Capture clearer, compressed photos and retry."},413);}
+ const body=await req.json().catch(()=>null);if(!body||typeof body.action!=="string")return json({error:"Action required."},400);
+ if(body.action==="submit"){const total=["idFrontBase64","idBackBase64","selfieBase64"].reduce((n,k)=>n+(typeof body[k]==="string"?body[k].length:0),0);if(total>5*1024*1024)return json({error:"Evidence payload is too large. Capture clearer, compressed photos and retry."},413);}
  if(body.action==="submit"){
    if(!uuid.test(body.businessId??""))return json({error:"Shop ID is invalid."},400);
    const {data:b}=await sc.from("businesses").select("id,owner_id,name,account_code,identity_verification_status").eq("id",body.businessId).maybeSingle();
