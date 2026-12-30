@@ -8,9 +8,6 @@ type LiveSettings = {
   business_id: string;
   title: string;
   is_live: boolean;
-  livekit_room_name: string | null;
-  livekit_source_type: "phone" | "obs" | null;
-  livekit_started_by: string | null;
 };
 type Comment = {
   id: string;
@@ -81,8 +78,8 @@ export default function LiveTV({
 
   async function load() {
     const [{ data: stream, error: streamError }, { data: rows, error: commentsError }, { data: userResult }] = await Promise.all([
-      db.from("live_tv_streams")
-        .select("business_id,title,is_live,livekit_room_name,livekit_source_type,livekit_started_by")
+      db.from("live_tv_public_streams")
+        .select("business_id,title,is_live")
         .eq("business_id", businessId).maybeSingle(),
       db.from("live_tv_comments")
         .select("id,user_id,display_name,message,parent_id,created_at")
@@ -128,10 +125,6 @@ export default function LiveTV({
           setComments((current) => current.some((row) => row.id === item.id) ? current : [...current, item].slice(-120));
         }
       })
-      .on("postgres_changes", {
-        event: "*", schema: "public", table: "live_tv_streams",
-        filter: "business_id=eq." + businessId,
-      }, () => { if (alive) void load(); })
       .subscribe();
     return () => {
       alive = false;
@@ -142,6 +135,20 @@ export default function LiveTV({
       viewerRoomRef.current = null;
     };
   }, [businessId, ownerId, isAdmin]);
+
+  useEffect(() => {
+    let active = true;
+    const refreshPublicStream = async () => {
+      const { data, error: streamError } = await db.from("live_tv_public_streams")
+        .select("business_id,title,is_live")
+        .eq("business_id", businessId).maybeSingle();
+      if (!active || streamError) return;
+      setSettings(data ? data as LiveSettings : null);
+      if (data?.title) setTitle((current) => current === "SEN AI Live TV" ? data.title : current);
+    };
+    const timer = window.setInterval(() => { void refreshPublicStream(); }, 5000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [businessId]);
 
   async function syncBroadcastStatus() {
     const result = await invokeStudio("sync_status");
@@ -381,7 +388,7 @@ export default function LiveTV({
             <article key={item.id} style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 10, padding: 10 }}>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><b style={{ fontSize: 13 }}>{item.display_name}</b><small style={{ color: "#64748b" }}>{new Date(item.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</small></div>
               <p style={{ margin: "5px 0 0", whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontSize: 14 }}>{item.message}</p>
-              <button type="button" onClick={() => setReplyTo(item)} style={{ marginTop: 6, padding: "3px 8px", fontSize: 12 }}>Reply</button>
+              {userId && <button type="button" onClick={() => setReplyTo(item)} style={{ marginTop: 6, padding: "3px 8px", fontSize: 12 }}>Reply</button>}
               {comments.filter((reply) => reply.parent_id === item.id).map((reply) => (
                 <div key={reply.id} style={{ margin: "8px 0 0 16px", padding: 8, borderLeft: "3px solid #cbd5e1", background: "#f8fafc", borderRadius: 6 }}>
                   <b style={{ fontSize: 12 }}>{reply.display_name}</b>
@@ -391,14 +398,18 @@ export default function LiveTV({
             </article>
           ))}
         </div>
-        <form onSubmit={sendComment} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: 8, marginTop: 9 }}>
-          <div style={{ minWidth: 0 }}>
-            {replyTo && <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12, color: "#64748b", marginBottom: 4 }}>Replying to {replyTo.display_name}<button type="button" onClick={() => setReplyTo(null)}>Cancel</button></div>}
-            <input aria-label={replyTo ? "Write a reply" : "Write a live comment"} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={replyTo ? "Write a reply…" : "Write a comment…"} maxLength={1000} required style={{ width: "100%" }} />
-          </div>
-          <button className="sen-primary" type="submit" disabled={busy || !draft.trim()} style={{ width: "auto", padding: "10px 14px" }}>{busy ? "Sending…" : "Send"}</button>
-        </form>
-        <small style={{ display: "block", marginTop: 6, color: "#64748b" }}>Sign in to comment or reply. Comments update live for other viewers.</small>
+        {userId ? (
+          <form onSubmit={sendComment} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: 8, marginTop: 9 }}>
+            <div style={{ minWidth: 0 }}>
+              {replyTo && <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12, color: "#64748b", marginBottom: 4 }}>Replying to {replyTo.display_name}<button type="button" onClick={() => setReplyTo(null)}>Cancel</button></div>}
+              <input aria-label={replyTo ? "Write a reply" : "Write a live comment"} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={replyTo ? "Write a reply…" : "Write a comment…"} maxLength={1000} required style={{ width: "100%" }} />
+            </div>
+            <button className="sen-primary" type="submit" disabled={busy || !draft.trim()} style={{ width: "auto", padding: "10px 14px" }}>{busy ? "Sending…" : "Send"}</button>
+          </form>
+        ) : (
+          <p style={{ margin: "10px 0 0", color: "#64748b", fontSize: 13 }}>Sign in to SEN AI to post a comment or reply. Everyone can watch and read live comments.</p>
+        )}
+        <small style={{ display: "block", marginTop: 6, color: "#64748b" }}>Comments update live for viewers around the world.</small>
       </div>
       {error && <p className="sen-error" role="alert">{error}</p>}
       {notice && <p className="sen-message" role="status">{notice}</p>}
