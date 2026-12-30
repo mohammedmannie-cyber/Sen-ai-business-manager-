@@ -46,6 +46,10 @@ Deno.serve(async(req:Request)=>{
  if(body.action==="start"){
   const ids=Array.isArray(body.destinationIds)?body.destinationIds.filter((id:string)=>uuid.test(id)).slice(0,8):[];
   if(!ids.length)return reply({error:"Select at least one destination"},400);
+  // Prevent duplicate egress outputs when a user taps Go Live twice or a page refresh loses UI state.
+  const {data:existing,error:existingError}=await db.from("live_stream_broadcasts").select("id,status").eq("business_id",biz.id).in("status",["starting","active","live","running"]).order("started_at",{ascending:false}).limit(1).maybeSingle();
+  if(existingError)return reply({error:"Could not verify whether a multistream session is already active."},500);
+  if(existing)return reply({error:"A multistream session is already running or starting. End that session before starting another.",broadcastId:existing.id,status:existing.status},409);
   const {data:stream}=await db.from("live_tv_streams").select("is_live,livekit_room_name").eq("business_id",biz.id).maybeSingle();
   if(!stream?.is_live||!stream.livekit_room_name)return reply({error:"Start the SEN AI phone or OBS broadcast first; it must be live."},409);
   const {data:destinations,error}=await db.from("live_stream_destinations").select("id,rtmp_url,stream_key,enabled").eq("business_id",biz.id).in("id",ids);
