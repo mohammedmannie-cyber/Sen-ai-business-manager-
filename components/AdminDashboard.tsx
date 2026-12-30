@@ -146,9 +146,6 @@ export default function AdminDashboard() {
             <h2>{active}</h2>
             <p>This section is included in the Admin Dashboard structure. Its data connection, permissions and actions must be implemented and tested in its roadmap phase before it is presented as operational.</p>
             {active === "Live Streaming" && <div className="sen-admin-info"><b>Agreed live-streaming design</b><span>Native SEN AI Live using Agora · Built-in live chat · Verified eligible business hosts · Admin monitoring and emergency moderation.</span><small>Not connected yet. No stream controls are shown as active.</small></div>}
-            {active === "Reports & Bans" && <div className="sen-admin-info"><b>Moderation scope</b><span>Reports about accounts, shops, products, customer messages and live broadcasts; review decisions and audit history.</span></div>}
-            {active === "Orders" && <div className="sen-admin-info"><b>Order operations</b><span>Order tracking, customer complaints, delivery status, suspicious orders and dispute review.</span></div>}
-            {active === "Payments" && <div className="sen-admin-info"><b>Payment readiness</b><span>Payment records, transaction status, failed payments, refunds and financial reconciliation.</span></div>}
           </article>
         )}
         <footer className="sen-admin-footer">SEN AI · Administration · Access and actions must remain protected by backend permissions and audit records.</footer>
