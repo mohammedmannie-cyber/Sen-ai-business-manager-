@@ -46,19 +46,20 @@ Deno.serve(async (request: Request) => {
   if (!uuidRe.test(businessId)) return reply({ error: "A valid business is required." }, 400);
 
   const authorization = request.headers.get("Authorization");
+  const requestApiKey = request.headers.get("apikey") ?? "";
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!authorization || !supabaseUrl || !anonKey || !serviceKey) {
-    return reply({ error: "Please sign in again." }, 401);
+  const isPublicViewerAction = action === "viewer_token";
+  if (!supabaseUrl || !anonKey || !serviceKey || requestApiKey !== anonKey) {
+    return reply({ error: "Invalid application request." }, 401);
   }
 
   const userClient = createClient(supabaseUrl, anonKey, {
-    global: { headers: { Authorization: authorization } },
+    global: { headers: { Authorization: authorization || `Bearer ${requestApiKey}` } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const { data: { user: authenticatedUser }, error: authError } = await userClient.auth.getUser();
-  const isPublicViewerAction = action === "viewer_token";
   if ((authError || !authenticatedUser) && !isPublicViewerAction) {
     return reply({ error: "Please sign in again." }, 401);
   }
