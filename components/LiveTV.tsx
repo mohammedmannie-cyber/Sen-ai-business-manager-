@@ -81,7 +81,7 @@ export default function LiveTV({businessId,isAdmin}:{businessId:string;isAdmin:b
   const playerUrl=settings?.embed_url;
   return <section className="sen-card" style={{marginTop:14}}>
     <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,marginBottom:10}}>
-      <h2 style={{margin:0}}>📺 {settings?.title||"Live TV"}</h2>
+      <h2 style={{margin:0}}>{settings?.title||"Live TV"}</h2>
       <span style={{fontSize:12,fontWeight:800,color:settings?.is_live?"#dc2626":"#64748b"}}>{settings?.is_live?"● LIVE":"OFFLINE"}</span>
     </div>
     <div style={{width:"100%",aspectRatio:"16 / 9",minHeight:190,background:"#080b12",borderRadius:14,overflow:"hidden",display:"grid",placeItems:"center",color:"#fff"}}>
