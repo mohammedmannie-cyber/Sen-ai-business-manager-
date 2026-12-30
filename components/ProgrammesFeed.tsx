@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
+import ProgrammeSubmission from "@/components/ProgrammeSubmission";
 
 type Programme = { id:string; business_id:string; title:string; description:string; poster_url:string|null; starts_at:string; stream_url:string|null };
 const PLATFORMS=["Facebook","Instagram","TikTok","YouTube","X","LinkedIn","Twitch","Telegram","Other / Custom"];
@@ -58,6 +59,7 @@ export default function ProgrammesFeed({businessId,isAdmin=false}:{businessId:st
     finally{setBusy(false);}
   }
   return <section className="sen-card" style={{marginTop:14}}>
+    <ProgrammeSubmission businessId={businessId} isAdmin={isAdmin}/>
     <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,flexWrap:"wrap"}}>
       <div><h2 style={{marginBottom:4}}>📅 Upcoming Programmes</h2><p style={{marginTop:0}}>Discover scheduled programmes and request promotion on the platforms your audience uses.</p></div>
       <button type="button" onClick={()=>void load()} disabled={loading} style={{width:"auto",padding:"9px 12px"}}>{loading?"Refreshing…":"Refresh"}</button>
