@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import ShopVerificationAdmin from "@/components/ShopVerificationAdmin";
 import IdentityVerification from "@/components/IdentityVerification";
+import AdminOperations from "@/components/AdminOperations";
 
 type Section =
   | "Overview" | "Users" | "Business Verification" | "Reports & Bans"
@@ -137,6 +138,8 @@ export default function AdminDashboard() {
           </>
         ) : active === "Business Verification" ? (
           <div className="sen-admin-verification-stack"><div className="sen-admin-panel"><div className="sen-admin-panel-heading"><div><h2>Shop location verification</h2><p>Review storefront photo and GPS evidence. This is separate from identity approval.</p></div></div><ShopVerificationAdmin/></div><div className="sen-admin-panel"><div className="sen-admin-panel-heading"><div><h2>Identity verification</h2><p>Review ID front, ID back and live selfie evidence. Approvals generate the private owner certificate.</p></div></div><IdentityVerification businessId="" businessName="" isAdmin={true} ownerId=""/></div></div>
+        ) : active === "Reports & Bans" || active === "Chats" || active === "Orders" || active === "Payments" || active === "Activity & Audit Logs" ? (
+          <AdminOperations section={active}/>
         ) : (
           <article className="sen-admin-panel sen-admin-coming">
             <span className="sen-admin-coming-icon">{current.icon}</span>
