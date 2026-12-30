@@ -49,9 +49,10 @@ Deno.serve(async (request: Request) => {
   const requestApiKey = request.headers.get("apikey") ?? "";
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+  const validPublicKeys = [Deno.env.get("SUPABASE_ANON_KEY"), Deno.env.get("SUPABASE_PUBLISHABLE_KEY")].filter((key): key is string => Boolean(key));
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const isPublicViewerAction = action === "viewer_token";
-  if (!supabaseUrl || !anonKey || !serviceKey || requestApiKey !== anonKey) {
+  if (!supabaseUrl || !anonKey || !serviceKey || !validPublicKeys.includes(requestApiKey)) {
     return reply({ error: "Invalid application request." }, 401);
   }
 
