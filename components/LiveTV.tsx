@@ -206,6 +206,7 @@ export default function LiveTV({
         dynacast: true,
         videoCaptureDefaults: { resolution: VideoPresets.h720.resolution },
       });
+      hostRoomRef.current = room;
       room.on(RoomEvent.TrackSubscribed, (track) => {
         attachLiveKitTrack(track, playerRef.current, audioRef.current, true);
       });
@@ -230,6 +231,7 @@ export default function LiveTV({
     } catch (e) {
       await hostRoomRef.current?.disconnect();
       hostRoomRef.current = null;
+      setBroadcasting(false);
       try { await invokeStudio("end_broadcast"); } catch { /* clean up a partially started room */ }
       setError(e instanceof Error ? e.message : "Could not start the phone broadcast.");
     } finally {
