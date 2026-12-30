@@ -74,7 +74,7 @@ export default function AdminDashboard() {
         { label: "Businesses", value: businesses.error ? "—" : String(businesses.count ?? 0), note: "Registered business workspaces", tone: "blue" },
         { label: "Orders", value: orders.error ? "—" : String(orders.count ?? 0), note: "Orders recorded in SEN AI", tone: "green" },
         { label: "Programmes awaiting review", value: programmes.error ? "—" : String(programmes.count ?? 0), note: "Submissions marked pending review", tone: "orange" },
-        { label: "Live broadcasts", value: "Not connected", note: "Agora live operations are a later roadmap phase", tone: "purple" },
+        { label: "Live broadcasts", value: "Agora in use", note: "Agora powers SEN AI Live; dashboard metrics need validation", tone: "purple" },
       ]);
       setChecking(false);
     }
@@ -145,7 +145,7 @@ export default function AdminDashboard() {
             <span className="sen-admin-coming-icon">{current.icon}</span>
             <h2>{active}</h2>
             <p>This section is included in the Admin Dashboard structure. Its data connection, permissions and actions must be implemented and tested in its roadmap phase before it is presented as operational.</p>
-            {active === "Live Streaming" && <div className="sen-admin-info"><b>Agreed live-streaming design</b><span>Native SEN AI Live using Agora · Built-in live chat · Verified eligible business hosts · Admin monitoring and emergency moderation.</span><small>Not connected yet. No stream controls are shown as active.</small></div>}
+            {active === "Live Streaming" && <div className="sen-admin-info"><b>Agreed live-streaming design</b><span>Native SEN AI Live using Agora · Built-in live chat · Verified eligible business hosts · Admin monitoring and emergency moderation.</span><small>Agora is in use. Admin monitoring and moderation controls are being validated before they are marked operational.</small></div>}
           </article>
         )}
         <footer className="sen-admin-footer">SEN AI · Administration · Access and actions must remain protected by backend permissions and audit records.</footer>
