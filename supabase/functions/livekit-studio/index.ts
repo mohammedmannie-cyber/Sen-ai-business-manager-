@@ -103,6 +103,7 @@ Deno.serve(async (request: Request) => {
     }
   }
 
+  if (!user) return reply({ error: "Please sign in again." }, 401);
   if (!mayManage) return reply({ error: "Only this business owner or the authorised SEN AI administrator can manage its broadcast." }, 403);
 
   if (action === "end_broadcast") {
@@ -124,7 +125,7 @@ Deno.serve(async (request: Request) => {
         livekit_source_type: null,
         livekit_started_by: null,
         livekit_ended_at: new Date().toISOString(),
-        updated_by: user!.id,
+        updated_by: user.id,
         updated_at: new Date().toISOString(),
       }, { onConflict: "business_id" });
       if (updateError) throw updateError;
@@ -161,7 +162,7 @@ Deno.serve(async (request: Request) => {
         livekit_started_by: user.id,
         livekit_started_at: null,
         livekit_ended_at: null,
-        updated_by: user!.id,
+        updated_by: user.id,
         updated_at: new Date().toISOString(),
       }, { onConflict: "business_id" });
       if (saveError) throw saveError;
@@ -198,7 +199,7 @@ Deno.serve(async (request: Request) => {
         livekit_started_by: user.id,
         livekit_started_at: null,
         livekit_ended_at: null,
-        updated_by: user!.id,
+        updated_by: user.id,
         updated_at: new Date().toISOString(),
       }, { onConflict: "business_id" });
       if (saveError) {
@@ -233,7 +234,7 @@ Deno.serve(async (request: Request) => {
         livekit_room_name: activeRoom,
         livekit_started_at: isLive ? currentStream?.livekit_started_at || now : null,
         livekit_ended_at: isLive ? null : currentStream?.livekit_ended_at || null,
-        updated_by: user!.id,
+        updated_by: user.id,
         updated_at: now,
       }, { onConflict: "business_id" });
       if (updateError) throw updateError;
