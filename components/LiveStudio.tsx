@@ -1,6 +1,6 @@
 "use client";
 
-export default function LiveStudio() {
+export default function LiveStudio({ businessId: _businessId }: { businessId: string }) {
   return (
     <section className="sen-card" style={{ marginTop: 12 }}>
       <h2>🎥 Multi-platform Live Studio</h2>
