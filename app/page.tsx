@@ -13,7 +13,6 @@ import PromotionBookings from "@/components/PromotionBookings";
 import ProgrammesFeed from "@/components/ProgrammesFeed";
 import LiveTV from "@/components/LiveTV";
 import ConnectAccounts from "@/components/ConnectAccounts";
-import UpcomingProgrammes from "@/components/UpcomingProgrammes";
 import AgoraCalls from "@/components/AgoraCalls";
 import SocialAccountConnections from "@/components/SocialAccountConnections";
 import "./mobile.css";
@@ -61,7 +60,6 @@ type InboxMessage = { id:string; sender:string; content:string; created_at:strin
 const pages = ["home","inbox","live-tv","reports","orders","my-orders","bookings","customers","live-streaming","settings","help","plans","promotions","programmes","shop-verification-admin","menu","connect"] as const;
 type Page = typeof pages[number];
 const labels: Record<Page,string> = {home:"Home",inbox:"Unit Box","live-tv":"Live TV",reports:"Reports",orders:"Orders", "my-orders":"My Orders", bookings:"Reservations",customers:"Customers","live-streaming":"Live Streaming",settings:"Settings",help:"Help & Support",plans:"Upgrade plan",promotions:"Book Promotions",programmes:"Programmes Feed","shop-verification-admin":"Shop Verification Review",menu:"Menu",connect:"Connect Account"};
-const STREAMING_PLATFORMS = ["YouTube","Facebook","Instagram","TikTok","Twitch","Kick","LinkedIn","X","Rumble","Telegram","Amazon Live","Bilibili","Dailymotion","Douyu","FC2 Live","Huya","Mixcloud","Naver TV","Nimo TV","Patreon","Picarto.TV","Slack","SOOP","Steam","Substack","Vaughn Live","Breakers.TV","Custom RTMP"];
 
 export default function Home() {
   const router = useRouter();
@@ -97,15 +95,6 @@ export default function Home() {
   const [sendingReply,setSendingReply] = useState(false);
   const [pendingOrderCount,setPendingOrderCount] = useState(0);
   const [browserLaunchSignal,setBrowserLaunchSignal] = useState(0);
-  const [restreamConnected,setRestreamConnected] = useState(false);
-  const [restreamScopes,setRestreamScopes] = useState<string[]>([]);
-  const [restreamBusy,setRestreamBusy] = useState(false);
-  const [restreamStatusMessage,setRestreamStatusMessage] = useState("");
-  const [restreamChannels,setRestreamChannels] = useState<{id:string;platformId:number;displayName:string;channelUrl:string;active:boolean}[]>([]);
-  const [selectedRestreamChannels,setSelectedRestreamChannels] = useState<string[]>([]);
-  const [restreamChannelsBusy,setRestreamChannelsBusy] = useState(false);
-  const [restreamSelectionMessage,setRestreamSelectionMessage] = useState("");
-
   useEffect(()=>{ if(!activeBusiness){setPendingOrderCount(0);return;} let alive=true; const refresh=async()=>{const {count,error}=await db.from("business_orders").select("id",{count:"exact",head:true}).eq("business_id",activeBusiness.id).eq("status","pending"); if(alive&&!error)setPendingOrderCount(count??0);}; void refresh(); const timer=setInterval(()=>void refresh(),30000); return ()=>{alive=false;clearInterval(timer);};},[db,activeBusiness?.id]);
 
   async function loadBusinesses() {
@@ -131,7 +120,7 @@ export default function Home() {
     rows.sort((a,b)=>Number(b.owner_id===user.id)-Number(a.owner_id===user.id)||Date.parse(a.created_at)-Date.parse(b.created_at));
     setBusinesses(rows);
     const ownedBusiness=rows.find(item=>item.owner_id===user.id)??null;
-    setActiveBusiness(ownedBusiness??rows[0]??null);const restreamResult=new URLSearchParams(window.location.search).get("restream");const adminAccess=isAuthorizedAdmin(user);setPage(restreamResult&&adminAccess?"live-streaming":"home");if(restreamResult){setMessage(restreamResult==="connected"?"Restream connected successfully.":"Restream connection did not complete. Please try again.");window.history.replaceState({}, "", window.location.pathname);}setWebsite(rows[0]?.website??"");setKnowledge(rows[0]?.knowledge??null);setSessionReady(true);
+    setActiveBusiness(ownedBusiness??rows[0]??null);setPage("home");setWebsite(rows[0]?.website??"");setKnowledge(rows[0]?.knowledge??null);setSessionReady(true);
   }
 
   useEffect(()=> {
@@ -233,127 +222,6 @@ export default function Home() {
     }
   }
 
-  // Streaming authorization is always tied to the currently selected business workspace. Never silently fall back to an administrator or another owned workspace.
-  const restreamBusiness = isAdmin && activeBusiness?.owner_id === currentUserId ? activeBusiness : null;
-
-  async function loadRestreamChannels() {
-    if (!restreamBusiness) {
-      setRestreamConnected(false);
-      setRestreamChannels([]);
-      setSelectedRestreamChannels([]);
-      setRestreamStatusMessage("Streaming is blocked for this workspace. Select a business you own.");
-      return;
-    }
-    setRestreamChannelsBusy(true);
-    setRestreamStatusMessage("");
-    try {
-      const { data, error: invokeError } = await db.functions.invoke("restream-oauth", {
-        body: { action: "channels", businessId: restreamBusiness.id },
-      });
-      if (invokeError) {
-        let detail: any = null;
-        try { detail = await invokeError.context?.json?.(); } catch {}
-        throw new Error(detail?.error || invokeError.message || "Could not load connected platforms.");
-      }
-      if (data?.connected !== true) {
-        setRestreamConnected(false);
-        setRestreamChannels([]);
-        setRestreamStatusMessage("Connect Restream in Profile settings first.");
-        return;
-      }
-      const channels = Array.isArray(data.channels) ? data.channels : [];
-      setRestreamConnected(true);
-      setRestreamChannels(channels);
-      const savedIds = Array.isArray(data.selectedChannelIds) ? data.selectedChannelIds.map(String) : [];
-      setSelectedRestreamChannels(savedIds.length ? savedIds.filter((id:string) => channels.some((channel:any) => channel.id === id)) : channels.filter((channel:any) => channel.active).map((channel:any) => channel.id));
-      setRestreamSelectionMessage("");
-      if (!channels.length) setRestreamStatusMessage("No streaming platforms are connected to this Restream account yet. Add platforms in Restream, then refresh here.");
-    } catch (err) {
-      setRestreamStatusMessage(err instanceof Error ? err.message : "Could not load connected platforms.");
-    } finally {
-      setRestreamChannelsBusy(false);
-    }
-  }
-
-  async function saveRestreamChannelSelection() {
-    if (!restreamBusiness || !selectedRestreamChannels.length) return;
-    setRestreamChannelsBusy(true);
-    setRestreamSelectionMessage("");
-    try {
-      const { data, error: invokeError } = await db.functions.invoke("restream-oauth", {
-        body: { action: "saveSelection", businessId: restreamBusiness.id, channelIds: selectedRestreamChannels },
-      });
-      if (invokeError) {
-        let detail: any = null;
-        try { detail = await invokeError.context?.json?.(); } catch {}
-        throw new Error(detail?.error || invokeError.message || "Could not save platform selection.");
-      }
-      if (data?.saved !== true) throw new Error(data?.error || "Platform selection was not saved.");
-      setSelectedRestreamChannels(Array.isArray(data.selectedChannelIds) ? data.selectedChannelIds : selectedRestreamChannels);
-      setRestreamSelectionMessage("Your platform selection is saved to this business account.");
-    } catch (err) {
-      setRestreamSelectionMessage(err instanceof Error ? err.message : "Could not save platform selection.");
-    } finally {
-      setRestreamChannelsBusy(false);
-    }
-  }
-
-  useEffect(() => {
-    if (page === "live-streaming") void loadRestreamChannels();
-  }, [page, restreamBusiness?.id]);
-
-  async function connectRestream() {
-    if (!restreamBusiness) {
-      setRestreamStatusMessage("Connection blocked: select a business workspace that you own. SEN AI will not connect using an administrator’s or another business’s account.");
-      return;
-    }
-    setRestreamBusy(true);
-    setError("");
-    setRestreamStatusMessage("");
-    try {
-      const { data, error: invokeError } = await db.functions.invoke("restream-oauth", {
-        body: { action: "start", businessId: restreamBusiness.id },
-      });
-      if (invokeError) {
-        let detail: any = null;
-        try { detail = await invokeError.context?.json?.(); } catch {}
-        throw new Error(detail?.error || invokeError.message || "Could not start Restream connection.");
-      }
-      if (!data?.authorizeUrl || typeof data.authorizeUrl !== "string") {
-        throw new Error(data?.error || "Restream did not return an authorization link.");
-      }
-      window.location.assign(data.authorizeUrl);
-    } catch (err) {
-      setRestreamStatusMessage(err instanceof Error ? err.message : "Could not connect Restream.");
-      setRestreamBusy(false);
-    }
-  }
-
-  useEffect(() => {
-    if (page !== "settings") return;
-    if (!restreamBusiness) {
-      setRestreamConnected(false);
-      setRestreamScopes([]);
-      setRestreamStatusMessage("Streaming is blocked for this workspace. Select a business you own.");
-      return;
-    }
-    let alive = true;
-    void (async () => {
-      const { data, error: invokeError } = await db.functions.invoke("restream-oauth", {
-        body: { action: "status", businessId: restreamBusiness.id },
-      });
-      if (!alive) return;
-      if (invokeError) {
-        setRestreamStatusMessage(invokeError.message || "Could not check Restream status.");
-        return;
-      }
-      setRestreamConnected(data?.connected === true);
-      setRestreamScopes(Array.isArray(data?.scopes) ? data.scopes.map(String) : []);
-      setRestreamStatusMessage(data?.error ? String(data.error) : "");
-    })();
-    return () => { alive = false; };
-  }, [page, restreamBusiness?.id, currentUserId]);
-
   async function sendInboxReply() {
     if(!selectedConversationId){setError("Please select a customer conversation before replying.");return;}
     if(!replyText.trim()){setError("Type your reply in the message box first.");return;}
@@ -397,7 +265,7 @@ export default function Home() {
         </>}
       </section>}
       {page!=="home"&&<section className="sen-page"><div className="sen-card">{page!=="inbox"&&<h2>{labels[page]}</h2>}{page==="inbox"?<><div className="sen-inbox-codebar"><strong>{activeBusiness?.account_code ?? "Loading…"}</strong><button type="button" onClick={()=>void copyAccountCode()} aria-label="Copy business account code" title="Copy account code">Copy</button></div>
-<details className="sen-important-drawer"><summary>Important Messages ({importantMessages.length})</summary>{importantMessages.length===0?<p>No important messages.</p>:importantMessages.map(item=><div key={item.id} className="sen-row" style={{alignItems:"center",gap:8}}><div style={{flex:1,minWidth:0}}><b>{inboxConversations.find(row=>row.id===item.conversation_id)?.customer_name||"Customer"}</b><p style={{margin:"4px 0",overflowWrap:"anywhere"}}>{formatInboxContent(item.content)}</p><small>{inboxConversations.find(row=>row.id===item.conversation_id)?.channel||"Connected account"} · {new Date(item.created_at).toLocaleString()}</small></div><button onClick={()=>void toggleImportantMessage(item)} aria-label="Remove from important messages">★</button></div>)}</details>{inboxLoading&&<p>Loading conversations…</p>}{inboxConversations.length===0?<div className="sen-empty-state"><b>No customer messages yet</b><p>When a customer enters your account code and sends the first message, the conversation will appear here.</p></div>:<div className={`sen-inbox-layout${mobileChatOpen?" sen-mobile-chat-open":""}`} style={{display:"grid",gridTemplateColumns:"minmax(220px,0.85fr) minmax(0,1.5fr)",gap:0,minHeight:520,background:"#fff",border:"1px solid #e2e8f0",borderRadius:16,overflow:"hidden"}}><div className="sen-inbox-list" style={{borderRight:"1px solid #e5e7eb",padding:10,background:"#f8fafc",maxHeight:560,overflowY:"auto"}}><div className="sen-chat-list-heading"><b>Chats</b><small>{inboxConversations.length} conversations</small></div><input aria-label="Search chats" value={inboxSearch} onChange={e=>setInboxSearch(e.target.value)} placeholder="Search conversations" className="sen-chat-search"/>{inboxConversations.filter(conversation=>(conversation.customer_name||"Customer").toLowerCase().includes(inboxSearch.toLowerCase())||(conversation.last_message||"").toLowerCase().includes(inboxSearch.toLowerCase())).map(conversation=><button key={conversation.id} onClick={()=>{setSelectedConversationId(conversation.id);setMobileChatOpen(true);void loadInboxMessages(conversation.id);}} style={{display:"block",width:"100%",textAlign:"left",padding:10,marginBottom:6,borderRadius:10,border:selectedConversationId===conversation.id?"1px solid #2563eb":"1px solid #e5e7eb",background:selectedConversationId===conversation.id?"#eff6ff":"white",color:"#172033"}}><b>{conversation.customer_name||"Customer"}</b><small style={{display:"block",opacity:.7}}>{conversation.channel==="website"?"SEN AI Chat":conversation.channel}</small><small style={{display:"block",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{formatInboxContent(conversation.last_message||"Open conversation")}</small></button>)}</div><div className="sen-inbox-chat" style={{padding:14,minWidth:0,background:"#f7f8fa"}}>{selectedConversationId?<><div className="sen-chat-topbar"><button type="button" className="sen-chat-back" onClick={()=>setMobileChatOpen(false)} aria-label="Back to chats">←</button><div className="sen-chat-avatar">{(inboxConversations.find(row=>row.id===selectedConversationId)?.customer_name||"C").trim().slice(0,1).toUpperCase()}</div><div className="sen-chat-person"><b>{inboxConversations.find(row=>row.id===selectedConversationId)?.customer_name||"Customer"}</b><small>{inboxConversations.find(row=>row.id===selectedConversationId)?.channel} · Customer chat</small></div></div><div className="sen-chat-messages" style={{minHeight:300,maxHeight:440,overflowY:"auto",padding:14,margin:"12px 0",borderRadius:14,background:"#efeae2"}}>{inboxMessages.map(item=><div key={item.id} style={{display:"flex",justifyContent:item.sender==="customer"?"flex-start":"flex-end",marginBottom:8}}><div style={{maxWidth:"85%",padding:"9px 12px",borderRadius:item.sender==="customer"?"14px 14px 14px 4px":"14px 14px 4px 14px",background:item.sender==="customer"?"#ffffff":"#d9fdd3",color:"#172033",whiteSpace:"pre-wrap",overflowWrap:"anywhere"}} >{formatInboxContent(item.content)}<small style={{display:"block",opacity:.6,marginTop:4}}>{new Date(item.created_at).toLocaleString()}</small><button type="button" onClick={()=>void toggleImportantMessage(item)} aria-label={item.is_important?"Remove from important messages":"Mark as important"} style={{display:"block",marginTop:4,fontSize:12,background:"transparent",border:0,color:item.is_important?"#b7791f":"#64748b"}}>{item.is_important?"★ Important":"☆ Mark important"}</button></div></div>)}</div><div style={{fontSize:12,color:"#64748b",marginBottom:6}}>Private customer chat · Both sides reply manually</div><form onSubmit={e=>{e.preventDefault();void sendInboxReply();}} className="sen-chat-composer" style={{display:"flex",gap:8,alignItems:"end"}}><textarea aria-label="Reply to customer" placeholder="Tap here and type your reply…" value={replyText} onChange={e=>setReplyText(e.target.value)} rows={5} inputMode="text" autoCapitalize="sentences" enterKeyHint="send" style={{flex:1,minWidth:0,width:"100%",resize:"vertical",fontSize:16,lineHeight:1.45,minHeight:132,padding:14,border:"1px solid #cbd5e1",borderRadius:14,background:"#fff",color:"#172033",pointerEvents:"auto",touchAction:"manipulation",position:"relative",zIndex:2}}/><button type="submit" className="sen-primary" disabled={sendingReply} style={{width:"auto",minWidth:76,alignSelf:"end",padding:"12px 14px"}}>{sendingReply?"Sending…":"Send reply"}</button></form></>:<p>Select a conversation to read messages.</p>}</div></div>}</>:page==="live-tv"?(activeBusiness?<LiveTV businessId={activeBusiness.id} isAdmin={isAdmin}/>:<p>Create your business profile first.</p>):(page as string)==="connect"?<ConnectAccounts/>:page==="menu"?<div className="sen-grid sen-menu">{(["orders","my-orders","bookings","customers","live-streaming","programmes","promotions","reports","settings","help","plans"] as Page[]).filter(p=>isAdmin||p!=="live-streaming").map(p=><button key={p} onClick={()=>go(p)}>{labels[p]}</button>)}</div>:<>{page==="shop-verification-admin"&&!isAdmin?<p className="sen-error" role="alert">Shop verification review is restricted to the authorised administrator.</p>:page==="shop-verification-admin"?<div style={{display:"grid",gap:16}}><ShopVerificationAdmin/><IdentityVerification businessId={activeBusiness?.id||""} businessName={activeBusiness?.name||""} accountCode={activeBusiness?.account_code} isAdmin ownerId={activeBusiness?.owner_id||""}/></div>:page==="connect"?(activeBusiness&&(isAdmin||activeBusiness.owner_id===currentUserId)?<SocialAccountConnections businessId={activeBusiness.id} ownerId={activeBusiness.owner_id} userId={currentUserId} isAdmin={isAdmin}/>:<p>Connect Account is available to the business owner or authorised administrator.</p>):page==="orders"?(activeBusiness?<OrdersManager businessId={activeBusiness.id}/>:<p>Create your business profile first.</p>):page==="my-orders"?<CustomerOrders/> :page==="live-streaming"&&!isAdmin?<p className="sen-error" role="alert">Live Streaming is restricted to the authorised administrator.</p>:page==="live-streaming"?<section className="sen-card" style={{marginTop:16}}><h2>Live Streaming</h2>{activeBusiness&&<UpcomingProgrammes businessId={activeBusiness.id}/>}<p>Select the connected platforms you want to broadcast to before starting your live stream.</p><div style={{display:"flex",gap:8,flexWrap:"wrap",margin:"12px 0"}}><button type="button" className="sen-primary" onClick={()=>void connectRestream()} disabled={restreamBusy||!restreamBusiness} style={{width:"auto",padding:"9px 14px"}}>{restreamBusy?"Opening Restream…":restreamConnected?"Reconnect Restream":"Connect Restream"}</button><button type="button" onClick={()=>void loadRestreamChannels()} disabled={restreamChannelsBusy} style={{width:"auto",padding:"9px 14px"}}>{restreamChannelsBusy?"Loading platforms…":"Refresh platforms"}</button></div>{!restreamBusiness&&<p className="sen-error" role="alert">Streaming is locked for this workspace. Select a business you own to connect its own streaming accounts. Other users cannot access the administrator’s connected accounts.</p>}<div style={{margin:"14px 0"}}><b>Streaming platforms</b><p style={{fontSize:12,color:"#64748b",margin:"4px 0 10px"}}>Choose destinations connected to this business. Each business owner authorizes their own accounts; administrator connections are not shared.</p><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(135px,1fr))",gap:7}}>{STREAMING_PLATFORMS.map(platform=>{const key=platform.toLowerCase().replace(/[^a-z0-9]/g,"");const connected=restreamChannels.some(channel=>{const source=(channel.displayName+" "+channel.channelUrl).toLowerCase().replace(/[^a-z0-9]/g,"");return source.includes(key)||(platform==="X"&&source.includes("twitter"))||(platform==="YouTube"&&source.includes("youtube"));});return <div key={platform} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:6,padding:"9px 10px",border:"1px solid #e2e8f0",borderRadius:10,background:connected?"#eff6ff":"#fff"}}><span style={{fontSize:13,fontWeight:600}}>{platform}</span><small style={{fontSize:10,color:connected?"#15803d":"#64748b"}}>{connected?"Connected":"Not connected"}</small></div>;})}</div><small style={{display:"block",marginTop:8,color:"#64748b"}}>These are Restream-supported destinations. Availability and simultaneous channel limits depend on your platform account and Restream plan.</small></div>{restreamStatusMessage&&<p className="sen-error" role="alert">{restreamStatusMessage}</p>}{restreamChannels.length>0&&<><div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,margin:"14px 0"}}><b>Connected destinations</b><small>{selectedRestreamChannels.length} selected</small></div><div style={{display:"grid",gap:8}}>{restreamChannels.map(channel=><label key={channel.id} style={{display:"flex",alignItems:"center",gap:12,padding:12,border:"1px solid #e2e8f0",borderRadius:12,background:selectedRestreamChannels.includes(channel.id)?"#eff6ff":"#fff",cursor:"pointer"}}><input type="checkbox" checked={selectedRestreamChannels.includes(channel.id)} onChange={event=>{setSelectedRestreamChannels(current=>event.target.checked?[...current,channel.id]:current.filter(id=>id!==channel.id));setRestreamSelectionMessage("");}}/><span style={{flex:1,minWidth:0}}><b>{channel.displayName}</b><small style={{display:"block",color:"#64748b"}}>{channel.channelUrl||"Connected platform"}</small></span><small style={{color:channel.active?"#15803d":"#64748b"}}>{channel.active?"Connected":"Inactive"}</small></label>)}</div><button type="button" className="sen-primary" onClick={saveRestreamChannelSelection} disabled={!selectedRestreamChannels.length} style={{marginTop:14}}>Save platform selection</button>{restreamSelectionMessage&&<p className="sen-message" role="status">{restreamSelectionMessage}</p>}<p style={{fontSize:12,color:"#64748b",marginTop:12}}>Your selection is saved to this business account. Live broadcast controls will use these destinations once the Go Live workflow is enabled.</p></>}</section>:page==="settings"?(activeBusiness?<section className="sen-card" style={{marginTop:16}}><h2>Profile settings</h2><p>Edit your shop profile and add products one at a time with each product’s photo and price.</p>{isAdmin&&<div className="sen-card" style={{margin:"14px 0",padding:16,border:"1px solid #dbe4ee"}}><h3 style={{marginTop:0}}>Live streaming · Restream</h3><p style={{margin:"6px 0 12px"}}>{restreamConnected?"Your Restream account is connected to this business.":"Connect this business’s own Restream account. The connection is stored separately for this business and cannot open another business’s or the administrator’s saved connection."}</p>{restreamConnected&&<p style={{fontSize:12,color:"#64748b",overflowWrap:"anywhere"}}>Permissions: {restreamScopes.length?restreamScopes.join(", "):"Granted permissions are being checked."}</p>}{restreamStatusMessage&&<p className="sen-error" role="alert">{restreamStatusMessage}</p>}<button type="button" className="sen-primary" onClick={()=>void connectRestream()} disabled={restreamBusy||!restreamBusiness} style={{width:"auto",padding:"10px 16px"}}>{restreamBusy?"Opening Restream…":restreamConnected?"Reconnect Restream":"Connect Restream"}</button></div>}<IdentityVerification businessId={activeBusiness.id} businessName={activeBusiness.name} accountCode={activeBusiness.account_code} isAdmin={false} ownerId={activeBusiness.owner_id}/><button type="button" onClick={()=>void logout()} style={{margin:"8px 0 16px",border:0,borderRadius:10,padding:"10px 14px",background:"#b91c1c",color:"#fff",fontWeight:700}}>Log out</button><StoreManager businessId={activeBusiness.id} onClose={()=>{void loadBusinesses();go("home");}}/></section>:<p>Create your business profile first.</p>):page==="programmes"?(activeBusiness?<ProgrammesFeed businessId={activeBusiness.id} isAdmin={isAdmin}/>:<p>Create your business profile first.</p>):page==="promotions"?(activeBusiness?<PromotionBookings businessId={activeBusiness.id}/>:<p>Create your business profile first.</p>):page==="help"||page==="plans"?<p>Coming soon</p>:<p>No data yet</p>}</>}</div></section>}
+<details className="sen-important-drawer"><summary>Important Messages ({importantMessages.length})</summary>{importantMessages.length===0?<p>No important messages.</p>:importantMessages.map(item=><div key={item.id} className="sen-row" style={{alignItems:"center",gap:8}}><div style={{flex:1,minWidth:0}}><b>{inboxConversations.find(row=>row.id===item.conversation_id)?.customer_name||"Customer"}</b><p style={{margin:"4px 0",overflowWrap:"anywhere"}}>{formatInboxContent(item.content)}</p><small>{inboxConversations.find(row=>row.id===item.conversation_id)?.channel||"Connected account"} · {new Date(item.created_at).toLocaleString()}</small></div><button onClick={()=>void toggleImportantMessage(item)} aria-label="Remove from important messages">★</button></div>)}</details>{inboxLoading&&<p>Loading conversations…</p>}{inboxConversations.length===0?<div className="sen-empty-state"><b>No customer messages yet</b><p>When a customer enters your account code and sends the first message, the conversation will appear here.</p></div>:<div className={`sen-inbox-layout${mobileChatOpen?" sen-mobile-chat-open":""}`} style={{display:"grid",gridTemplateColumns:"minmax(220px,0.85fr) minmax(0,1.5fr)",gap:0,minHeight:520,background:"#fff",border:"1px solid #e2e8f0",borderRadius:16,overflow:"hidden"}}><div className="sen-inbox-list" style={{borderRight:"1px solid #e5e7eb",padding:10,background:"#f8fafc",maxHeight:560,overflowY:"auto"}}><div className="sen-chat-list-heading"><b>Chats</b><small>{inboxConversations.length} conversations</small></div><input aria-label="Search chats" value={inboxSearch} onChange={e=>setInboxSearch(e.target.value)} placeholder="Search conversations" className="sen-chat-search"/>{inboxConversations.filter(conversation=>(conversation.customer_name||"Customer").toLowerCase().includes(inboxSearch.toLowerCase())||(conversation.last_message||"").toLowerCase().includes(inboxSearch.toLowerCase())).map(conversation=><button key={conversation.id} onClick={()=>{setSelectedConversationId(conversation.id);setMobileChatOpen(true);void loadInboxMessages(conversation.id);}} style={{display:"block",width:"100%",textAlign:"left",padding:10,marginBottom:6,borderRadius:10,border:selectedConversationId===conversation.id?"1px solid #2563eb":"1px solid #e5e7eb",background:selectedConversationId===conversation.id?"#eff6ff":"white",color:"#172033"}}><b>{conversation.customer_name||"Customer"}</b><small style={{display:"block",opacity:.7}}>{conversation.channel==="website"?"SEN AI Chat":conversation.channel}</small><small style={{display:"block",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{formatInboxContent(conversation.last_message||"Open conversation")}</small></button>)}</div><div className="sen-inbox-chat" style={{padding:14,minWidth:0,background:"#f7f8fa"}}>{selectedConversationId?<><div className="sen-chat-topbar"><button type="button" className="sen-chat-back" onClick={()=>setMobileChatOpen(false)} aria-label="Back to chats">←</button><div className="sen-chat-avatar">{(inboxConversations.find(row=>row.id===selectedConversationId)?.customer_name||"C").trim().slice(0,1).toUpperCase()}</div><div className="sen-chat-person"><b>{inboxConversations.find(row=>row.id===selectedConversationId)?.customer_name||"Customer"}</b><small>{inboxConversations.find(row=>row.id===selectedConversationId)?.channel} · Customer chat</small></div></div><div className="sen-chat-messages" style={{minHeight:300,maxHeight:440,overflowY:"auto",padding:14,margin:"12px 0",borderRadius:14,background:"#efeae2"}}>{inboxMessages.map(item=><div key={item.id} style={{display:"flex",justifyContent:item.sender==="customer"?"flex-start":"flex-end",marginBottom:8}}><div style={{maxWidth:"85%",padding:"9px 12px",borderRadius:item.sender==="customer"?"14px 14px 14px 4px":"14px 14px 4px 14px",background:item.sender==="customer"?"#ffffff":"#d9fdd3",color:"#172033",whiteSpace:"pre-wrap",overflowWrap:"anywhere"}} >{formatInboxContent(item.content)}<small style={{display:"block",opacity:.6,marginTop:4}}>{new Date(item.created_at).toLocaleString()}</small><button type="button" onClick={()=>void toggleImportantMessage(item)} aria-label={item.is_important?"Remove from important messages":"Mark as important"} style={{display:"block",marginTop:4,fontSize:12,background:"transparent",border:0,color:item.is_important?"#b7791f":"#64748b"}}>{item.is_important?"★ Important":"☆ Mark important"}</button></div></div>)}</div><div style={{fontSize:12,color:"#64748b",marginBottom:6}}>Private customer chat · Both sides reply manually</div><form onSubmit={e=>{e.preventDefault();void sendInboxReply();}} className="sen-chat-composer" style={{display:"flex",gap:8,alignItems:"end"}}><textarea aria-label="Reply to customer" placeholder="Tap here and type your reply…" value={replyText} onChange={e=>setReplyText(e.target.value)} rows={5} inputMode="text" autoCapitalize="sentences" enterKeyHint="send" style={{flex:1,minWidth:0,width:"100%",resize:"vertical",fontSize:16,lineHeight:1.45,minHeight:132,padding:14,border:"1px solid #cbd5e1",borderRadius:14,background:"#fff",color:"#172033",pointerEvents:"auto",touchAction:"manipulation",position:"relative",zIndex:2}}/><button type="submit" className="sen-primary" disabled={sendingReply} style={{width:"auto",minWidth:76,alignSelf:"end",padding:"12px 14px"}}>{sendingReply?"Sending…":"Send reply"}</button></form></>:<p>Select a conversation to read messages.</p>}</div></div>}</>:page==="live-tv"?(activeBusiness?<LiveTV businessId={activeBusiness.id} ownerId={activeBusiness.owner_id} isAdmin={isAdmin}/>:<p>Create your business profile first.</p>):(page as string)==="connect"?<ConnectAccounts/>:page==="menu"?<div className="sen-grid sen-menu">{(["orders","my-orders","bookings","customers","live-streaming","programmes","promotions","reports","settings","help","plans"] as Page[]).filter(p=>isAdmin||p!=="live-streaming").map(p=><button key={p} onClick={()=>go(p)}>{labels[p]}</button>)}</div>:<>{page==="shop-verification-admin"&&!isAdmin?<p className="sen-error" role="alert">Shop verification review is restricted to the authorised administrator.</p>:page==="shop-verification-admin"?<div style={{display:"grid",gap:16}}><ShopVerificationAdmin/><IdentityVerification businessId={activeBusiness?.id||""} businessName={activeBusiness?.name||""} accountCode={activeBusiness?.account_code} isAdmin ownerId={activeBusiness?.owner_id||""}/></div>:page==="connect"?(activeBusiness&&(isAdmin||activeBusiness.owner_id===currentUserId)?<SocialAccountConnections businessId={activeBusiness.id} ownerId={activeBusiness.owner_id} userId={currentUserId} isAdmin={isAdmin}/>:<p>Connect Account is available to the business owner or authorised administrator.</p>):page==="orders"?(activeBusiness?<OrdersManager businessId={activeBusiness.id}/>:<p>Create your business profile first.</p>):page==="my-orders"?<CustomerOrders/> :page==="live-streaming"?(activeBusiness?<LiveTV businessId={activeBusiness.id} ownerId={activeBusiness.owner_id} isAdmin={isAdmin}/>:<p>Create your business profile first.</p>):page==="settings"?(activeBusiness?<section className="sen-card" style={{marginTop:16}}><h2>Profile settings</h2><p>Edit your shop profile and add products one at a time with each product’s photo and price.</p><IdentityVerification businessId={activeBusiness.id} businessName={activeBusiness.name} accountCode={activeBusiness.account_code} isAdmin={false} ownerId={activeBusiness.owner_id}/><button type="button" onClick={()=>void logout()} style={{margin:"8px 0 16px",border:0,borderRadius:10,padding:"10px 14px",background:"#b91c1c",color:"#fff",fontWeight:700}}>Log out</button><StoreManager businessId={activeBusiness.id} onClose={()=>{void loadBusinesses();go("home");}}/></section>:<p>Create your business profile first.</p>):page==="programmes"?(activeBusiness?<ProgrammesFeed businessId={activeBusiness.id} isAdmin={isAdmin}/>:<p>Create your business profile first.</p>):page==="promotions"?(activeBusiness?<PromotionBookings businessId={activeBusiness.id}/>:<p>Create your business profile first.</p>):page==="help"||page==="plans"?<p>Coming soon</p>:<p>No data yet</p>}</>}</div></section>}
       {error&&<p className="sen-error" role="alert">{error}</p>}{message&&<p className="sen-message" role="status">{message}</p>}
     </main>
     <CustomerBrowser />
