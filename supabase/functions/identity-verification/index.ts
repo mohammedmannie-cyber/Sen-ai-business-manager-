@@ -110,6 +110,16 @@ Deno.serve(async (request: Request) => {
     if (!uuidRe.test(caseId) || !["verified","rejected"].includes(decision)) return reply({ error: "Invalid review input." }, 400);
     const { data: record, error: readErr } = await adminClient.from("identity_verification_cases").select("*").eq("id",caseId).eq("status","pending").maybeSingle();
     if (readErr || !record) return reply({ error: "Case missing or already reviewed." }, 409);
+    if (decision === "verified") {
+      const { data: business, error: businessReadErr } = await adminClient.from("businesses")
+        .select("shop_verification_status")
+        .eq("id", record.business_id)
+        .eq("owner_id", record.owner_id)
+        .maybeSingle();
+      if (businessReadErr || !business || business.shop_verification_status !== "verified") {
+        return reply({ error: "Shop GPS and storefront verification must be approved before identity approval and certificate generation." }, 409);
+      }
+    }
     const reviewedAt = new Date().toISOString();
     let certificatePath: string | null = null;
     if (decision === "verified") {
