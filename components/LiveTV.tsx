@@ -86,7 +86,7 @@ export default function LiveTV({businessId,isAdmin}:{businessId:string;isAdmin:b
     </div>
     <div style={{width:"100%",aspectRatio:"16 / 9",minHeight:190,background:"#080b12",borderRadius:14,overflow:"hidden",display:"grid",placeItems:"center",color:"#fff"}}>
       {settings?.is_live&&playerUrl?<iframe title={settings.title||"SEN AI Live TV"} src={playerUrl} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" style={{width:"100%",height:"100%",border:0}}/>:
-        <div style={{padding:20,textAlign:"center"}}><div style={{fontSize:44}}>📺</div><b>{settings?.is_live?"Live player link is not configured":"No live broadcast right now"}</b><p style={{color:"#cbd5e1",fontSize:13,margin:"8px auto 0",maxWidth:420}}>{settings?.is_live?"The administrator must add the Restream website-player embed URL.":"When SEN AI starts a broadcast, viewers will be able to watch it here."}</p></div>}
+        <div style={{padding:20,textAlign:"center"}}><div style={{fontSize:44}}>📺</div><b>{settings?.is_live?"Live player link is not configured":"No live broadcast right now"}</b><p style={{color:"#cbd5e1",fontSize:13,margin:"8px auto 0",maxWidth:420}}>{settings?.is_live?"The LiveKit broadcast connection is not configured yet.":"When SEN AI starts a broadcast, viewers will be able to watch it here."}</p></div>}
     </div>
     {settings?.is_live&&playerUrl&&<p style={{margin:"8px 2px 0",fontSize:12,color:"#64748b"}}>🔊 Tap Play in the video and turn up the speaker if you cannot hear the presenter. Phones may require a tap before live audio starts.</p>}
     {isAdmin&&<MobileObsStudio isAdmin={isAdmin}/>}
@@ -94,10 +94,10 @@ export default function LiveTV({businessId,isAdmin}:{businessId:string;isAdmin:b
       <summary style={{cursor:"pointer",fontWeight:700}}>Admin · Live TV settings</summary>
       <form onSubmit={saveSettings} style={{display:"grid",gap:9,paddingTop:12}}>
         <input aria-label="Live TV title" value={title} onChange={e=>setTitle(e.target.value)} placeholder="Live TV title" maxLength={120}/>
-        <input aria-label="Restream player embed URL" type="url" value={embedUrl} onChange={e=>setEmbedUrl(e.target.value)} placeholder="Paste Restream website-player embed URL (https://…)" />
-        <label style={{display:"flex",gap:8,alignItems:"center"}}><input type="checkbox" checked={isLive} onChange={e=>setIsLive(e.target.checked)}/> Mark broadcast as LIVE for viewers</label>
+        <input aria-label="Legacy player embed URL" type="url" value={embedUrl} onChange={e=>setEmbedUrl(e.target.value)} placeholder="Legacy player embed URL (temporary)" />
+        
         <button className="sen-primary" disabled={saving}>{saving?"Saving…":"Save Live TV settings"}</button>
-        <small style={{color:"#64748b"}}>Use the player embed URL from Restream’s Embed Stream settings, not the ordinary channel or dashboard link.</small>
+        <small style={{color:"#64748b"}}>Legacy embed settings are temporary. A LIVE status must be driven by the real LiveKit broadcast pipeline, not manually toggled.</small>
       </form>
     </details>}
     <div style={{marginTop:14}}>
