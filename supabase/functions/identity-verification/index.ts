@@ -24,6 +24,24 @@ function decodeCameraJpeg(base64: string) {
     throw new Error("Only JPEG camera captures under 5 MB are accepted.");
   return Uint8Array.from(raw, c => c.charCodeAt(0));
 }
+function decodeRegistrationDocument(input: unknown) {
+  if (!input || typeof input !== "object") throw new Error("Upload an RCCM or NINEA business registration document.");
+  const file = input as { base64?: unknown; mimeType?: unknown };
+  const mimeType = typeof file.mimeType === "string" ? file.mimeType.toLowerCase() : "";
+  if (!["application/pdf","image/jpeg","image/png"].includes(mimeType)) throw new Error("Business documents must be PDF, JPG, or PNG files.");
+  const base64 = typeof file.base64 === "string" ? file.base64 : "";
+  if (!base64 || base64.length > Math.ceil(MAX_IMAGE_BYTES * 4 / 3) + 16) throw new Error("Each business document must be 5 MB or smaller.");
+  const raw = atob(base64);
+  if (!raw.length || raw.length > MAX_IMAGE_BYTES) throw new Error("Each business document must be 5 MB or smaller.");
+  const bytes = Uint8Array.from(raw, c => c.charCodeAt(0));
+  const valid = mimeType === "application/pdf"
+    ? bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46
+    : mimeType === "image/jpeg"
+      ? bytes[0] === 0xff && bytes[1] === 0xd8
+      : bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
+  if (!valid) throw new Error("The selected file does not match its file type.");
+  return { bytes, mimeType };
+}
 async function createCertificate(accountCode: string, shopName: string, reviewedAt: string, caseId: string) {
   const pdf = await PDFDocument.create();
   const page = pdf.addPage([595.28, 841.89]);
@@ -69,17 +87,18 @@ Deno.serve(async (request: Request) => {
   if (body.action === "admin_queue") {
     if (!isAdmin(user)) return reply({ error: "Admin access required." }, 403);
     const { data: rows, error } = await adminClient.from("identity_verification_cases")
-      .select("id,business_id,owner_id,id_front_path,id_back_path,selfie_path,account_code,shop_name_snapshot,status,submitted_at")
+      .select("id,business_id,owner_id,id_front_path,id_back_path,selfie_path,ninea_document_path,rccm_document_path,rccm_applicable,account_code,shop_name_snapshot,status,submitted_at")
       .eq("status", "pending").order("submitted_at", { ascending: true }).limit(100);
     if (error) return reply({ error: "Could not load identity review queue." }, 500);
     const queue = [];
     for (const row of rows ?? []) {
       const urls: Record<string,string|null> = {};
-      for (const [key,path] of [["id_front_url",row.id_front_path],["id_back_url",row.id_back_path],["selfie_url",row.selfie_path]]) {
-        const { data } = await adminClient.storage.from("identity-verification-private").createSignedUrl(path, 180);
+      for (const [key,path] of [["id_front_url",row.id_front_path],["id_back_url",row.id_back_path],["selfie_url",row.selfie_path],["ninea_url",row.ninea_document_path],["rccm_url",row.rccm_document_path]]) {
+        if (!path) { urls[key] = null; continue; }
+        const { data } = await adminClient.storage.from("identity-verification-private").createSignedUrl(path, 300);
         urls[key] = data?.signedUrl ?? null;
       }
-      queue.push({ id:row.id, business_id:row.business_id, owner_id:row.owner_id, shop_name:row.shop_name_snapshot, submitted_at:row.submitted_at, ...urls });
+      queue.push({ id:row.id, business_id:row.business_id, owner_id:row.owner_id, account_code:row.account_code, shop_name:row.shop_name_snapshot, submitted_at:row.submitted_at, rccm_applicable:row.rccm_applicable, ...urls });
     }
     return reply({ queue });
   }
@@ -137,23 +156,40 @@ Deno.serve(async (request: Request) => {
     const { data: previous } = await adminClient.from("identity_verification_cases").select("id,status").eq("business_id",businessId).eq("owner_id",user.id).eq("status","pending").maybeSingle();
     if (previous) return reply({ error: "Your identity verification is already awaiting review." },409);
     let front:Uint8Array, back:Uint8Array, selfie:Uint8Array;
+    let nineaDoc: {bytes:Uint8Array;mimeType:string}|null=null;
+    let rccmDoc: {bytes:Uint8Array;mimeType:string}|null=null;
     try {
       front=decodeCameraJpeg(typeof body.idFrontBase64==="string"?body.idFrontBase64:"");
       back=decodeCameraJpeg(typeof body.idBackBase64==="string"?body.idBackBase64:"");
       selfie=decodeCameraJpeg(typeof body.selfieBase64==="string"?body.selfieBase64:"");
-    } catch(e) { return reply({ error:e instanceof Error?e.message:"Invalid image capture." },400); }
-    const base=`${user.id}/${businessId}/${crypto.randomUUID()}`;
-    const paths=[`${base}/id-front.jpg`,`${base}/id-back.jpg`,`${base}/selfie.jpg`];
+      if (body.nineaDocument) nineaDoc=decodeRegistrationDocument(body.nineaDocument);
+      if (body.rccmDocument) rccmDoc=decodeRegistrationDocument(body.rccmDocument);
+      if (!nineaDoc && !rccmDoc) throw new Error("Upload at least one official business registration document: NINEA, RCCM, or an equivalent certificate.");
+    } catch(e) { return reply({ error:e instanceof Error?e.message:"Invalid verification evidence." },400); }
+    const base=user.id+"/"+businessId+"/"+crypto.randomUUID();
+    const paths=[base+"/id-front.jpg",base+"/id-back.jpg",base+"/selfie.jpg"];
+    const documentPaths:{ninea:string|null;rccm:string|null}={ninea:null,rccm:null};
     const bucket=adminClient.storage.from("identity-verification-private");
     for (const [i,bytes] of [front,back,selfie].entries()) {
       const { error: uploadErr } = await bucket.upload(paths[i],bytes,{contentType:"image/jpeg",upsert:false});
       if (uploadErr) { await bucket.remove(paths.slice(0,i)); return reply({ error:"Secure identity evidence upload failed." },500); }
     }
+    const uploadedDocs:string[]=[];
+    for (const [kind,doc] of [["ninea",nineaDoc],["rccm",rccmDoc]] as const) {
+      if (!doc) continue;
+      const extension=doc.mimeType==="application/pdf"?"pdf":doc.mimeType==="image/png"?"png":"jpg";
+      const docPath=base+"/"+kind+"-registration."+extension;
+      const {error:docUploadErr}=await bucket.upload(docPath,doc.bytes,{contentType:doc.mimeType,upsert:false});
+      if (docUploadErr) { await bucket.remove([...paths,...uploadedDocs]); return reply({error:"Secure business registration document upload failed."},500); }
+      uploadedDocs.push(docPath);
+      documentPaths[kind]=docPath;
+    }
     const { data: created, error: insertErr } = await adminClient.from("identity_verification_cases").insert({
       business_id:businessId, owner_id:user.id, id_front_path:paths[0], id_back_path:paths[1], selfie_path:paths[2],
-      account_code:business.account_code, shop_name_snapshot:business.name, status:"pending"
+      ninea_document_path:documentPaths.ninea, rccm_document_path:documentPaths.rccm,
+      rccm_applicable:!!rccmDoc, account_code:business.account_code, shop_name_snapshot:business.name, status:"pending"
     }).select("id,status,submitted_at").single();
-    if (insertErr) { await bucket.remove(paths); return reply({ error:"Could not submit identity verification." },500); }
+    if (insertErr) { await bucket.remove([...paths,...uploadedDocs]); return reply({ error:"Could not submit identity verification." },500); }
     const { error: statusErr } = await adminClient.from("businesses").update({identity_verification_status:"pending"}).eq("id",businessId).eq("owner_id",user.id);
     if (statusErr) return reply({ error:"Case submitted but account status sync failed. Contact support." },500);
     return reply({ submitted:true, case:created });
