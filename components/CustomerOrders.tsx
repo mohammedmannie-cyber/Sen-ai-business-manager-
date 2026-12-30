@@ -2,7 +2,8 @@
 import { useCallback,useEffect,useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 type Order={id:string;customer_name:string;status:string;total_amount:number|string;currency_code:string;created_at:string;delivery_address:string|null;customer_note:string|null};
-type Item={order_id:string;product_name:string;quantity:number;line_total:number|string;image_url:string|null};\ntype BuyerNotice={id:string;order_id:string;message:string;notice_type:string;created_at:string};
+type Item={order_id:string;product_name:string;quantity:number;line_total:number|string;image_url:string|null};
+type BuyerNotice={id:string;order_id:string;message:string;notice_type:string;created_at:string};
 const steps=["pending","confirmed","preparing","ready","completed"];
 export default function CustomerOrders(){
  const db=createClient();const [orders,setOrders]=useState<Order[]>([]);const [items,setItems]=useState<Item[]>([]);const [notices,setNotices]=useState<BuyerNotice[]>([]);const [loading,setLoading]=useState(true);const [error,setError]=useState("");
