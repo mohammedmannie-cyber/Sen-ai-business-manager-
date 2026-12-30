@@ -33,12 +33,12 @@ export default function ShopVerificationAdmin() {
     } catch(e) {setError(e instanceof Error?e.message:"Review failed.");}
     finally {setBusy(false);}
   }
-  return <section className="sen-card" style={{display:"grid",gap:12}}>
+  return <section className="sen-card sen-verification-card sen-shop-verification" style={{display:"grid",gap:12}}>
     <div style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"center",flexWrap:"wrap"}}><h2 style={{margin:0}}>Shop Verification Review</h2><button type="button" onClick={()=>void refresh()} disabled={busy}>{busy?"Loading…":"Refresh queue"}</button></div>
     <p>Review the live storefront photo and GPS evidence. Approve only if the capture is a real shop image in daylight—not a photo of paper, a printed image, or a screen.</p>
     {error&&<p className="sen-error" role="alert">{error}</p>}{notice&&<p className="sen-message" role="status">{notice}</p>}
     {!busy&&items.length===0&&!error&&<p>No pending shop verifications.</p>}
-    {items.map(item=><article key={item.id} className="sen-card" style={{border:"1px solid #dbe4ee",display:"grid",gap:10}}>
+    {items.map(item=><article key={item.id} className="sen-card sen-verification-case" style={{border:"1px solid #dbe4ee",display:"grid",gap:10}}>
       <h3 style={{margin:0}}>{item.business_name}</h3>
       {item.photo_url?<img src={item.photo_url} alt={`Submitted storefront photo for ${item.business_name}`} style={{width:"100%",maxWidth:520,maxHeight:420,objectFit:"contain",background:"#111",borderRadius:10}}/>:<p>Secure image link unavailable; refresh queue.</p>}
       <p style={{margin:0}}>GPS: {Number(item.latitude).toFixed(6)}, {Number(item.longitude).toFixed(6)} · Accuracy: {Math.round(item.accuracy_m)} m</p>
