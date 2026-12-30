@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import ShopVerificationAdmin from "@/components/ShopVerificationAdmin";
+import IdentityVerification from "@/components/IdentityVerification";
 
 type Section =
   | "Overview" | "Users" | "Business Verification" | "Reports & Bans"
@@ -135,7 +136,7 @@ export default function AdminDashboard() {
           </div>
           </>
         ) : active === "Business Verification" ? (
-          <div className="sen-admin-panel"><div className="sen-admin-panel-heading"><div><h2>Shop verification queue</h2><p>Review submitted storefront evidence using the existing secured review workflow.</p></div></div><ShopVerificationAdmin/></div>
+          <div className="sen-admin-verification-stack"><div className="sen-admin-panel"><div className="sen-admin-panel-heading"><div><h2>Shop location verification</h2><p>Review storefront photo and GPS evidence. This is separate from identity approval.</p></div></div><ShopVerificationAdmin/></div><div className="sen-admin-panel"><div className="sen-admin-panel-heading"><div><h2>Identity verification</h2><p>Review ID front, ID back and live selfie evidence. Approvals generate the private owner certificate.</p></div></div><IdentityVerification businessId="" businessName="" isAdmin={true} ownerId=""/></div></div>
         ) : (
           <article className="sen-admin-panel sen-admin-coming">
             <span className="sen-admin-coming-icon">{current.icon}</span>
