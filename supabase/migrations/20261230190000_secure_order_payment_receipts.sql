@@ -68,6 +68,9 @@ for select to authenticated using (
   buyer_user_id = auth.uid() or seller_user_id = auth.uid() or public.sen_ai_is_platform_admin()
 );
 
+alter table public.sen_ai_account_notices drop constraint if exists sen_ai_account_notices_category_check;
+alter table public.sen_ai_account_notices add constraint sen_ai_account_notices_category_check check (category = any (array['moderation','urgent_report','order','payment_review','payment_verified']));
+
 create or replace function public.sen_ai_protect_order_payment_state()
 returns trigger language plpgsql security definer set search_path = '' as $$
 begin
@@ -114,7 +117,7 @@ create or replace function public.sen_ai_admin_review_order_payment(
   p_submission_id uuid, p_action text, p_reason text
 ) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v_sub public.sen_ai_payment_submissions%rowtype; v_order public.business_orders%rowtype;
-declare v_business public.businesses%rowtype; v_receipt text; v_receipt_id uuid;
+  v_business public.businesses%rowtype; v_receipt text; v_receipt_id uuid;
 begin
   if not public.sen_ai_is_platform_admin() then raise exception 'Administrator access required' using errcode='42501'; end if;
   if char_length(btrim(coalesce(p_reason,'')))<5 then raise exception 'A clear admin reason is required' using errcode='22023'; end if;
