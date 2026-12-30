@@ -229,9 +229,6 @@ export default function LiveTV({
         business_id: businessId,
         title: title.trim() || current?.title || "SEN AI Live TV",
         is_live: false,
-        livekit_room_name: credentials.roomName,
-        livekit_source_type: "phone",
-        livekit_started_by: userId,
       }));
       setNotice("Phone is connected. SEN AI will show LIVE after the server confirms your audio/video tracks.");
       await syncBroadcastStatus().catch(() => undefined);
@@ -273,7 +270,7 @@ export default function LiveTV({
       await invokeStudio("end_broadcast", { title });
       setBroadcasting(false);
       setObsInfo(null);
-      setSettings((current) => current ? { ...current, is_live: false, livekit_source_type: null } : current);
+      setSettings((current) => current ? { ...current, is_live: false } : current);
       playerRef.current?.replaceChildren();
       audioRef.current?.replaceChildren();
       setNotice("Broadcast ended.");
