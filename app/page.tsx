@@ -56,7 +56,7 @@ function getBusinessImageUrls(knowledge: Record<string, unknown>): string[] { co
 type Business = { id: string; owner_id: string; name: string; business_type: string; website: string | null; knowledge: Record<string, unknown> | null; created_at: string; profile_image_url?: string | null; account_code: string };
 type InboxConversation = { id:string; channel:string; customer_name:string|null; status:string; last_message:string|null; updated_at:string; external_account_id:string|null; external_chat_id:string|null };
 type InboxMessage = { id:string; sender:string; content:string; created_at:string; attachments?:unknown[]; is_important?:boolean; conversation_id?:string };
-const pages = ["home","inbox","reports","connect","orders","my-orders","bookings","customers","settings","help","plans","promotions","programmes","shop-verification-admin","menu"] as const;
+const pages = ["home","inbox","reports","connect","orders","my-orders","bookings","customers","settings","help","plans","promotions","programmes","shop-verification-admin","menu","live-studio"] as const;
 type Page = typeof pages[number];
 const labels: Record<Page,string> = {home:"Home",inbox:"Unit Box",reports:"Reports",connect:"Connect",orders:"Orders", "my-orders":"My Orders", bookings:"Reservations",customers:"Customers",settings:"Settings",help:"Help & Support",plans:"Upgrade plan",promotions:"Book Promotions",programmes:"Programmes Feed","shop-verification-admin":"Shop Verification Review",menu:"Menu", "live-studio":"Multi-platform Live Studio"};
 
