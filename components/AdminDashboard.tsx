@@ -133,6 +133,7 @@ export default function AdminDashboard() {
             </article>
             <article className="sen-admin-panel sen-admin-principles"><h2>Platform operating rules</h2><ul><li>Business verification must be approved before restricted business features are enabled.</li><li>Live streaming is native SEN AI Live, powered by Agora, with built-in SEN AI chat.</li><li>No user video uploads or recorded-video playback are included in this roadmap.</li><li>Payment, security, policy and applicable legal reviews precede public launch.</li></ul></article>
           </div>
+          </>
         ) : active === "Business Verification" ? (
           <div className="sen-admin-panel"><div className="sen-admin-panel-heading"><div><h2>Shop verification queue</h2><p>Review submitted storefront evidence using the existing secured review workflow.</p></div></div><ShopVerificationAdmin/></div>
         ) : (
