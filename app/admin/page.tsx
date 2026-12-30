@@ -13,6 +13,8 @@ type Section = "overview" | "users" | "verification" | "reports" | "calls";
 type AdminUser = {id:string;email:string|null;created_at:string;last_sign_in_at:string|null;banned_until:string|null};
 type Report = {id:string;reporter_user_id:string;reported_user_id:string|null;related_conversation_id:string|null;related_order_id:string|null;report_type:string;urgency:string;summary:string;status:string;created_at:string};
 type Call = {id:string;caller_business_id:string;callee_business_id:string;initiated_by:string;status:string;provider:string;created_at:string;answered_at:string|null;ended_at:string|null};
+type Order = {id:string;business_id:string;owner_id:string;customer_name:string;customer_email:string|null;customer_phone:string|null;total_amount:number|string;currency_code:string;status:string;created_at:string};
+type ConversationDetail = {businesses:{id:string;owner_id:string;name:string;account_code:string|null}[];messages:{id:string;sender_business_id:string;content:string;created_at:string}[]};
 
 const nav: {id:Section;label:string;icon:any}[] = [
  {id:"overview",label:"Overview",icon:LayoutDashboard},{id:"users",label:"Users",icon:Users},{id:"verification",label:"Verification",icon:ShieldCheck},{id:"reports",label:"Reports & Bans",icon:Flag},{id:"calls",label:"Calls & Recordings",icon:PhoneCall}
@@ -28,20 +30,22 @@ export default function AdminPage(){
  const [search,setSearch]=useState("");const [statusFilter,setStatusFilter]=useState("all");const [reasonFilter,setReasonFilter]=useState("all");
  const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [notice,setNotice]=useState("");const [notes,setNotes]=useState<Record<string,string>>({});
  const [actionReason,setActionReason]=useState<Record<string,string>>({});
+ const [orders,setOrders]=useState<Order[]>([]);const [conversationDetails,setConversationDetails]=useState<Record<string,ConversationDetail>>({});const [warningRecipient,setWarningRecipient]=useState<Record<string,string>>({});
  const [businesses,setBusinesses]=useState<{id:string;owner_id:string;name:string;shop_verification_status:string;identity_verification_status:string;created_at:string}[]>([]);
 
  const load=useCallback(async()=>{
   setBusy(true);setError("");
   try{
-   const [userResult,reportResult,callResult,businessResult]=await Promise.all([
+   const [userResult,reportResult,callResult,businessResult,orderResult]=await Promise.all([
     db.functions.invoke("admin-account-action",{body:{action:"list_users"}}),
     db.from("sen_ai_admin_reports").select("id,reporter_user_id,reported_user_id,related_conversation_id,related_order_id,report_type,urgency,summary,status,created_at").order("created_at",{ascending:false}).limit(250),
     db.from("business_network_calls").select("id,caller_business_id,callee_business_id,initiated_by,status,provider,created_at,answered_at,ended_at").order("created_at",{ascending:false}).limit(250),
-    db.from("businesses").select("id,owner_id,name,shop_verification_status,identity_verification_status,created_at").order("created_at",{ascending:false}).limit(500)
+    db.from("businesses").select("id,owner_id,name,shop_verification_status,identity_verification_status,created_at").order("created_at",{ascending:false}).limit(500),
+    db.from("business_orders").select("id,business_id,owner_id,customer_name,customer_email,customer_phone,total_amount,currency_code,status,created_at").order("created_at",{ascending:false}).limit(250)
    ]);
    if(userResult.error)throw new Error(userResult.error.message);if(userResult.data?.error)throw new Error(userResult.data.error);
-   if(reportResult.error)throw reportResult.error;if(callResult.error)throw callResult.error;if(businessResult.error)throw businessResult.error;
-   setUsers((userResult.data?.users||[]) as AdminUser[]);setReports((reportResult.data||[]) as Report[]);setCalls((callResult.data||[]) as Call[]);setBusinesses((businessResult.data||[]) as typeof businesses);
+   if(reportResult.error)throw reportResult.error;if(callResult.error)throw callResult.error;if(businessResult.error)throw businessResult.error;if(orderResult.error)throw orderResult.error;
+   setUsers((userResult.data?.users||[]) as AdminUser[]);setReports((reportResult.data||[]) as Report[]);setCalls((callResult.data||[]) as Call[]);setBusinesses((businessResult.data||[]) as typeof businesses);setOrders((orderResult.data||[]) as Order[]);
   }catch(e){setError(e instanceof Error?e.message:"Could not load admin data.");}
   finally{setBusy(false);}
  },[db]);
