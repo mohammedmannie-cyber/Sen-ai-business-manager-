@@ -1,9 +1,10 @@
 "use client";
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import { Eye, EyeOff, Mail, LockKeyhole, LogIn, UserPlus, ShieldCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import CustomerBrowser from "@/components/CustomerBrowser";
+const CustomerBrowser = dynamic(() => import("@/components/CustomerBrowser"), { ssr: false });
 type Mode = "login" | "signup" | "forgot";
 export default function LoginPage() {
  const router=useRouter(); const [mode,setMode]=useState<Mode>("login"); const [email,setEmail]=useState(""); const [password,setPassword]=useState(""); const [showPassword,setShowPassword]=useState(false); const [busy,setBusy]=useState(false); const [message,setMessage]=useState(""); const [error,setError]=useState("");
