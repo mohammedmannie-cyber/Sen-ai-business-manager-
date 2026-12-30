@@ -67,11 +67,6 @@ Deno.serve(async (request: Request) => {
   const adminClient = createClient(supabaseUrl, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const body = await request.json().catch(() => null);
-  if (!body || typeof body.action !== "string") return reply({ error: "A valid action is required." }, 400);
-  const businessId = typeof body.businessId === "string" ? body.businessId : "";
-  if (!uuidRe.test(businessId)) return reply({ error: "A valid business is required." }, 400);
-
   const { data: business, error: businessError } = await adminClient.from("businesses")
     .select("id,owner_id,name,identity_verification_status,shop_verification_status")
     .eq("id", businessId).maybeSingle();
