@@ -79,7 +79,7 @@ export default function IdentityVerification({businessId,businessName,accountCod
      {item.rccm_url?<a href={item.rccm_url} target="_blank" rel="noreferrer">Open RCCM / company registration certificate</a>:<span>RCCM document not submitted</span>}
     </div>
     <textarea aria-label={"Reviewer notes for "+item.shop_name} value={notes[item.id]||""} onChange={e=>setNotes(current=>({...current,[item.id]:e.target.value}))} placeholder="Optional review notes" rows={3}/>
-    <div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button className="sen-primary" type="button" disabled={queueBusy||!item.id_front_url||!item.id_back_url||!item.selfie_url} onClick={()=>void review(item,"verified")}>Approve and generate certificate</button><button type="button" disabled={queueBusy} onClick={()=>void review(item,"rejected")}>Reject</button></div>
+    <div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button className="sen-primary" type="button" disabled={queueBusy||!item.id_front_url||!item.id_back_url||!item.selfie_url||(!item.ninea_url&&!item.rccm_url)} onClick={()=>void review(item,"verified")}>Approve and generate certificate</button><button type="button" disabled={queueBusy} onClick={()=>void review(item,"rejected")}>Reject</button></div>
    </article>)}
   </div>}
  </section>;
