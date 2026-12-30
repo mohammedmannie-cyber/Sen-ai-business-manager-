@@ -1,5 +1,7 @@
 "use client";
 
+import "./admin.css";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
