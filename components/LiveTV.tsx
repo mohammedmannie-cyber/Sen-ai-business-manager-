@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
+import MobileObsStudio from "@/components/MobileObsStudio";
 
 type LiveSettings = { business_id:string; title:string; embed_url:string|null; is_live:boolean };
 type Comment = { id:string; user_id:string; display_name:string; message:string; created_at:string };
@@ -88,6 +89,7 @@ export default function LiveTV({businessId,isAdmin}:{businessId:string;isAdmin:b
         <div style={{padding:20,textAlign:"center"}}><div style={{fontSize:44}}>📺</div><b>{settings?.is_live?"Live player link is not configured":"No live broadcast right now"}</b><p style={{color:"#cbd5e1",fontSize:13,margin:"8px auto 0",maxWidth:420}}>{settings?.is_live?"The administrator must add the Restream website-player embed URL.":"When SEN AI starts a broadcast, viewers will be able to watch it here."}</p></div>}
     </div>
     {settings?.is_live&&playerUrl&&<p style={{margin:"8px 2px 0",fontSize:12,color:"#64748b"}}>🔊 Tap Play in the video and turn up the speaker if you cannot hear the presenter. Phones may require a tap before live audio starts.</p>}
+    {isAdmin&&<MobileObsStudio isAdmin={isAdmin}/>}
     {isAdmin&&<details style={{marginTop:12}}>
       <summary style={{cursor:"pointer",fontWeight:700}}>Admin · Live TV settings</summary>
       <form onSubmit={saveSettings} style={{display:"grid",gap:9,paddingTop:12}}>
