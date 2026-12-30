@@ -42,7 +42,7 @@ export default function IdentityVerification({businessId,businessName,accountCod
  async function refreshQueue(){setQueueBusy(true);setError("");try{const {data,error:e}=await db.functions.invoke("identity-verification",{body:{action:"admin_queue"}});if(e||data?.error)throw new Error(data?.error||e?.message||"Could not load review queue.");setQueue((data.queue||[]) as CaseItem[]);}catch(e){setError(e instanceof Error?e.message:"Queue failed.");}finally{setQueueBusy(false);}}
  useEffect(()=>{if(isAdmin)void refreshQueue();},[isAdmin]);
  async function review(item:CaseItem,decision:"verified"|"rejected"){setQueueBusy(true);setError("");setNotice("");try{const {data,error:e}=await db.functions.invoke("identity-verification",{body:{action:"admin_review",caseId:item.id,decision,notes:notes[item.id]||""}});if(e||data?.error)throw new Error(data?.error||e?.message||"Review action failed.");setNotice(decision==="verified"?"Approved. The private certificate was generated.":"Rejected. The owner can resubmit.");await refreshQueue();}catch(e){setError(e instanceof Error?e.message:"Review failed.");}finally{setQueueBusy(false);}}
- return <section className="sen-card" style={{display:"grid",gap:12,marginTop:16}}>
+ return <section className="sen-card sen-verification-card sen-identity-verification" style={{display:"grid",gap:12,marginTop:16}}>
   <h2 style={{margin:0}}>Business Identity Verification</h2>
   {error&&<p className="sen-error" role="alert">{error}</p>}{notice&&<p className="sen-message" role="status">{notice}</p>}
   {!isAdmin&&<div style={{display:"grid",gap:10}}>
@@ -70,7 +70,7 @@ export default function IdentityVerification({businessId,businessName,accountCod
   {isAdmin&&<div style={{display:"grid",gap:12}}>
    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,flexWrap:"wrap"}}><h3 style={{margin:0}}>Pending identity reviews</h3><button type="button" onClick={()=>void refreshQueue()} disabled={queueBusy}>{queueBusy?"Loading…":"Refresh queue"}</button></div>
    {!queue.length&&!queueBusy&&<p>No pending identity reviews.</p>}
-   {queue.map(item=><article key={item.id} className="sen-card" style={{display:"grid",gap:10,border:"1px solid #dbe4ee"}}>
+   {queue.map(item=><article key={item.id} className="sen-card sen-verification-case" style={{display:"grid",gap:10,border:"1px solid #dbe4ee"}}>
     <h3 style={{margin:0}}>{item.shop_name}</h3><p style={{margin:0,fontSize:12}}>Account code: <b>{item.account_code||"Not available"}</b><br/>Owner account ID: {item.owner_id}<br/>Submitted: {new Date(item.submitted_at).toLocaleString()} · Case: {item.id}</p>
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:8}}>{([[item.id_front_url,"ID card front"],[item.id_back_url,"ID card back"],[item.selfie_url,"Live selfie"]] as [string|null,string][]).map(([url,label])=><div key={label}><b>{label}</b>{url?<img src={url} alt={label+" secure review image"} style={{display:"block",width:"100%",maxHeight:280,objectFit:"contain",background:"#111",borderRadius:8}}/>:<p>Temporary image link unavailable.</p>}</div>)}</div>
     <div style={{display:"grid",gap:6,padding:10,border:"1px solid #dbe4ee",borderRadius:8}}>
