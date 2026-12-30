@@ -70,6 +70,9 @@ for select to authenticated using (
 
 alter table public.sen_ai_account_notices drop constraint if exists sen_ai_account_notices_category_check;
 alter table public.sen_ai_account_notices add constraint sen_ai_account_notices_category_check check (category = any (array['moderation','urgent_report','order','payment_review','payment_verified']));
+alter table public.sen_ai_buyer_notices drop constraint if exists sen_ai_buyer_notices_notice_type_check;
+alter table public.sen_ai_buyer_notices add constraint sen_ai_buyer_notices_notice_type_check
+  check (notice_type = any (array['order_blocked','refund_requested','refund_processed','order_rejected','payment_verified','payment_on_hold','payment_rejected']));
 
 create schema if not exists private;
 revoke all on schema private from public, anon, authenticated;
