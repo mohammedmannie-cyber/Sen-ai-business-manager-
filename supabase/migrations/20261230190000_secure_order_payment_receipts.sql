@@ -71,24 +71,39 @@ for select to authenticated using (
 alter table public.sen_ai_account_notices drop constraint if exists sen_ai_account_notices_category_check;
 alter table public.sen_ai_account_notices add constraint sen_ai_account_notices_category_check check (category = any (array['moderation','urgent_report','order','payment_review','payment_verified']));
 
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+create table if not exists private.sen_ai_payment_write_tokens (
+  transaction_id bigint not null,
+  order_id uuid not null,
+  actor_id uuid not null,
+  primary key (transaction_id, order_id, actor_id)
+);
+revoke all on private.sen_ai_payment_write_tokens from public, anon, authenticated;
+
 create or replace function public.sen_ai_protect_order_payment_state()
-returns trigger language plpgsql security definer set search_path = '' as $$
+returns trigger language plpgsql security definer set search_path = '' as $
+declare v_authorized boolean := false;
 begin
-  if coalesce(auth.role(),'') = 'service_role' then return new; end if;
-  if public.sen_ai_is_platform_admin() then return new; end if;
+  if coalesce(auth.role(),'') = 'service_role' or public.sen_ai_is_platform_admin() then
+    return new;
+  end if;
   if new.payment_status is distinct from old.payment_status
      or new.payment_reference is distinct from old.payment_reference
      or new.payment_submitted_at is distinct from old.payment_submitted_at
      or new.payment_verified_at is distinct from old.payment_verified_at
-     or new.payment_verified_by is distinct from old.payment_verified_by then
-    raise exception 'Payment status is controlled by the secure SEN AI payment review process.' using errcode='42501';
-  end if;
-  if lower(coalesce(new.status,'')) in ('paid','payment_approved','payment_verified','completed_paid')
-     and lower(coalesce(old.status,'')) not in ('paid','payment_approved','payment_verified','completed_paid') then
-    raise exception 'An order cannot be marked paid without SEN AI payment verification.' using errcode='42501';
+     or new.payment_verified_by is distinct from old.payment_verified_by
+     or (lower(coalesce(new.status,'')) in ('paid','payment_approved','payment_verified','completed_paid')
+         and lower(coalesce(old.status,'')) not in ('paid','payment_approved','payment_verified','completed_paid')) then
+    delete from private.sen_ai_payment_write_tokens
+      where transaction_id = txid_current() and order_id = new.id and actor_id = auth.uid();
+    get diagnostics v_authorized = row_count;
+    if not v_authorized then
+      raise exception 'Payment status is controlled by the secure SEN AI payment review process.' using errcode='42501';
+    end if;
   end if;
   return new;
-end $$;
+end $;
 
 drop trigger if exists protect_order_payment_state on public.business_orders;
 create trigger protect_order_payment_state before update on public.business_orders
@@ -107,6 +122,7 @@ begin
   if char_length(btrim(coalesce(p_payment_method,'')))<2 then raise exception 'Payment method is required'; end if;
   insert into public.sen_ai_payment_submissions(order_id,buyer_user_id,payment_method,transaction_reference,evidence_path,buyer_note)
   values(p_order_id,auth.uid(),btrim(p_payment_method),nullif(btrim(p_transaction_reference),''),nullif(btrim(p_evidence_path),''),nullif(btrim(p_buyer_note),'')) returning id into v_id;
+  insert into private.sen_ai_payment_write_tokens(transaction_id,order_id,actor_id) values(txid_current(),p_order_id,auth.uid());
   update public.business_orders set payment_status='submitted',payment_reference=nullif(btrim(p_transaction_reference),''),payment_submitted_at=now(),updated_at=now() where id=p_order_id;
   insert into public.sen_ai_account_notices(user_id,message,category)
   values(v_order.owner_id,'Buyer submitted payment information for order '||p_order_id::text||'. Payment is not confirmed; wait for SEN AI verification.','payment_review');
@@ -128,6 +144,7 @@ begin
   if p_action='approve' then
     if v_order.payment_status='paid_verified' then raise exception 'Payment already verified'; end if;
     update public.sen_ai_payment_submissions set status='approved',reviewed_by=auth.uid(),reviewed_at=now(),admin_reason=btrim(p_reason) where id=p_submission_id;
+    insert into private.sen_ai_payment_write_tokens(transaction_id,order_id,actor_id) values(txid_current(),v_order.id,auth.uid());
     update public.business_orders set payment_status='paid_verified',payment_verified_at=now(),payment_verified_by=auth.uid(),status=case when status in ('pending_payment','awaiting_payment') then 'confirmed' else status end,updated_at=now() where id=v_order.id;
     v_receipt := 'SEN-'||to_char(now(),'YYYYMMDD')||'-'||upper(substr(replace(gen_random_uuid()::text,'-',''),1,10));
     insert into public.sen_ai_payment_receipts(receipt_number,order_id,submission_id,buyer_user_id,seller_user_id,shop_name,shop_account_code,shop_location,shop_phone,buyer_name,buyer_account_code,amount,currency_code,payment_method,transaction_reference,paid_at,verified_by)
@@ -142,6 +159,7 @@ begin
     return jsonb_build_object('ok',true,'payment_status','paid_verified','receipt_id',v_receipt_id,'receipt_number',v_receipt);
   elsif p_action in ('hold','reject') then
     update public.sen_ai_payment_submissions set status=case when p_action='hold' then 'on_hold' else 'rejected' end,reviewed_by=auth.uid(),reviewed_at=now(),admin_reason=btrim(p_reason) where id=p_submission_id;
+    insert into private.sen_ai_payment_write_tokens(transaction_id,order_id,actor_id) values(txid_current(),v_order.id,auth.uid());
     update public.business_orders set payment_status=case when p_action='hold' then 'on_hold' else 'rejected' end,updated_at=now() where id=v_order.id;
     insert into public.sen_ai_buyer_notices(order_id,buyer_user_id,message,notice_type,created_by)
     values(v_order.id,v_order.customer_user_id,'SEN AI payment review: '||btrim(p_reason),case when p_action='hold' then 'payment_on_hold' else 'payment_rejected' end,auth.uid());
