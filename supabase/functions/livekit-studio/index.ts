@@ -39,6 +39,12 @@ Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (request.method !== "POST") return reply({ error: "Method not allowed." }, 405);
 
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body.action !== "string") return reply({ error: "A valid action is required." }, 400);
+  const action = body.action as string;
+  const businessId = typeof body.businessId === "string" ? body.businessId : "";
+  if (!uuidRe.test(businessId)) return reply({ error: "A valid business is required." }, 400);
+
   const authorization = request.headers.get("Authorization");
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
@@ -51,8 +57,12 @@ Deno.serve(async (request: Request) => {
     global: { headers: { Authorization: authorization } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const { data: { user }, error: authError } = await userClient.auth.getUser();
-  if (authError || !user) return reply({ error: "Please sign in again." }, 401);
+  const { data: { user: authenticatedUser }, error: authError } = await userClient.auth.getUser();
+  const isPublicViewerAction = action === "viewer_token";
+  if ((authError || !authenticatedUser) && !isPublicViewerAction) {
+    return reply({ error: "Please sign in again." }, 401);
+  }
+  const user = authenticatedUser;
 
   const adminClient = createClient(supabaseUrl, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -67,10 +77,9 @@ Deno.serve(async (request: Request) => {
     .eq("id", businessId).maybeSingle();
   if (businessError || !business) return reply({ error: "Business not found." }, 404);
 
-  const admin = isAdmin(user);
-  const ownsBusiness = business.owner_id === user.id;
+  const admin = user ? isAdmin(user) : false;
+  const ownsBusiness = Boolean(user && business.owner_id === user.id);
   const mayManage = admin || ownsBusiness;
-  const action = body.action as string;
   const roomName = roomNameFor(businessId);
   const { data: currentStream } = await adminClient.from("live_tv_streams")
     .select("business_id,title,is_live,livekit_room_name,livekit_ingress_id,livekit_source_type,livekit_started_by,livekit_started_at")
@@ -83,9 +92,9 @@ Deno.serve(async (request: Request) => {
     try {
       const config = livekitConfig();
       const token = new AccessToken(config.apiKey, config.apiSecret, {
-        identity: `viewer-${user.id}-${crypto.randomUUID()}`,
-        name: "SEN AI viewer",
-        ttl: "10m",
+        identity: `public-viewer-${crypto.randomUUID()}`,
+        name: "SEN AI public viewer",
+        ttl: "2h",
       });
       token.addGrant({ roomJoin: true, room: currentStream.livekit_room_name, canPublish: false, canSubscribe: true, canPublishData: false });
       return reply({ wsUrl: config.wsUrl, token: await token.toJwt(), roomName: currentStream.livekit_room_name });
@@ -116,7 +125,7 @@ Deno.serve(async (request: Request) => {
         livekit_source_type: null,
         livekit_started_by: null,
         livekit_ended_at: new Date().toISOString(),
-        updated_by: user.id,
+        updated_by: user!.id,
         updated_at: new Date().toISOString(),
       }, { onConflict: "business_id" });
       if (updateError) throw updateError;
@@ -153,7 +162,7 @@ Deno.serve(async (request: Request) => {
         livekit_started_by: user.id,
         livekit_started_at: null,
         livekit_ended_at: null,
-        updated_by: user.id,
+        updated_by: user!.id,
         updated_at: new Date().toISOString(),
       }, { onConflict: "business_id" });
       if (saveError) throw saveError;
@@ -190,7 +199,7 @@ Deno.serve(async (request: Request) => {
         livekit_started_by: user.id,
         livekit_started_at: null,
         livekit_ended_at: null,
-        updated_by: user.id,
+        updated_by: user!.id,
         updated_at: new Date().toISOString(),
       }, { onConflict: "business_id" });
       if (saveError) {
@@ -225,7 +234,7 @@ Deno.serve(async (request: Request) => {
         livekit_room_name: activeRoom,
         livekit_started_at: isLive ? currentStream?.livekit_started_at || now : null,
         livekit_ended_at: isLive ? null : currentStream?.livekit_ended_at || null,
-        updated_by: user.id,
+        updated_by: user!.id,
         updated_at: now,
       }, { onConflict: "business_id" });
       if (updateError) throw updateError;
