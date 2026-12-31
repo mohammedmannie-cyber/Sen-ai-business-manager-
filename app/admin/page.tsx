@@ -103,7 +103,8 @@ export default function AdminPage(){
  }
 
  const filteredUsers=users.filter(u=>(u.email||u.id).toLowerCase().includes(search.toLowerCase()));
- const filteredBusinesses=businesses.filter(b=>[b.name,b.id,b.owner_id].join(" ").toLowerCase().includes(search.toLowerCase()));\n const filteredAudit=auditEntries.filter(a=>[a.action,a.target_type,a.target_id||"",a.actor_user_id,a.reason||""].join(" ").toLowerCase().includes(search.toLowerCase()));
+ const filteredBusinesses=businesses.filter(b=>[b.name,b.id,b.owner_id].join(" ").toLowerCase().includes(search.toLowerCase()));
+ const filteredAudit=auditEntries.filter(a=>[a.action,a.target_type,a.target_id||"",a.actor_user_id,a.reason||""].join(" ").toLowerCase().includes(search.toLowerCase()));
  const filteredReports=reports.filter(r=>(statusFilter==="all"||r.status===statusFilter)&&(reasonFilter==="all"||r.report_type===reasonFilter)&&[r.summary,r.report_type,r.reported_user_id||"",r.reporter_user_id].join(" ").toLowerCase().includes(search.toLowerCase()));
  const owners=new Set(businesses.map(b=>b.owner_id));const pendingVerifications=businesses.filter(b=>b.shop_verification_status==="pending"||b.identity_verification_status==="pending").length;
  const banned=users.filter(u=>u.banned_until&&new Date(u.banned_until).getTime()>Date.now()).length;
