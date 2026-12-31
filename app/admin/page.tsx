@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import ShopVerificationAdmin from "@/components/ShopVerificationAdmin";
 import IdentityVerification from "@/components/IdentityVerification";
-import { LayoutDashboard, Users, ShieldCheck, Flag, PhoneCall, Search, Menu, X, RefreshCw, Ban, MessageSquareOff, CheckCircle2, Clock3, Download, ShieldAlert } from "lucide-react";
+import { LayoutDashboard, Users, ShieldCheck, Flag, PhoneCall, Search, Menu, X, RefreshCw, Ban, MessageSquareOff, CheckCircle2, Clock3, Download, ShieldAlert, Building2, ClipboardList } from "lucide-react";
 
 type Section = "overview" | "users" | "businesses" | "verification" | "reports" | "audit" | "calls";
 type AdminUser = {id:string;email:string|null;created_at:string;last_sign_in_at:string|null;banned_until:string|null};
@@ -15,7 +15,8 @@ type Report = {id:string;reporter_user_id:string;reported_user_id:string|null;re
 type Call = {id:string;caller_business_id:string;callee_business_id:string;initiated_by:string;status:string;provider:string;created_at:string;answered_at:string|null;ended_at:string|null};
 type Order = {id:string;business_id:string;owner_id:string;customer_name:string;customer_email:string|null;customer_phone:string|null;total_amount:number|string;currency_code:string;status:string;created_at:string};
 type ConversationDetail = {businesses:{id:string;owner_id:string;name:string;account_code:string|null}[];messages:{id:string;sender_business_id:string;content:string;created_at:string}[]};
-type Investigator = {user_id:string;email:string;granted_at:string;reason:string};\ntype AuditEntry = {id:number;actor_user_id:string;action:string;target_type:string;target_id:string|null;reason:string|null;details:Record<string,unknown>|null;created_at:string};
+type Investigator = {user_id:string;email:string;granted_at:string;reason:string};
+type AuditEntry = {id:number;actor_user_id:string;action:string;target_type:string;target_id:string|null;reason:string|null;details:Record<string,unknown>|null;created_at:string};
 
 const nav: {id:Section;label:string;icon:any}[] = [
  {id:"overview",label:"Overview",icon:LayoutDashboard},{id:"users",label:"Users",icon:Users},{id:"businesses",label:"Businesses",icon:Building2},{id:"verification",label:"Verification",icon:ShieldCheck},{id:"reports",label:"Reports & Bans",icon:Flag},{id:"audit",label:"Audit Log",icon:ClipboardList},{id:"calls",label:"Calls & Recordings",icon:PhoneCall}
@@ -42,7 +43,8 @@ export default function AdminPage(){
     db.from("sen_ai_admin_reports").select("id,reporter_user_id,reported_user_id,related_conversation_id,related_order_id,report_type,urgency,summary,status,created_at").order("created_at",{ascending:false}).limit(250),
     db.from("business_network_calls").select("id,caller_business_id,callee_business_id,initiated_by,status,provider,created_at,answered_at,ended_at").order("created_at",{ascending:false}).limit(250),
     db.from("businesses").select("id,owner_id,name,shop_verification_status,identity_verification_status,created_at").order("created_at",{ascending:false}).limit(500),
-    db.from("business_orders").select("id,business_id,owner_id,customer_name,customer_email,customer_phone,total_amount,currency_code,status,created_at").order("created_at",{ascending:false}).limit(250)
+    db.from("business_orders").select("id,business_id,owner_id,customer_name,customer_email,customer_phone,total_amount,currency_code,status,created_at").order("created_at",{ascending:false}).limit(250),
+    db.from("sen_ai_admin_audit_log").select("id,actor_user_id,action,target_type,target_id,reason,details,created_at").order("created_at",{ascending:false}).limit(500)
    ]);
    if(userResult.error)throw new Error(userResult.error.message);if(userResult.data?.error)throw new Error(userResult.data.error);
    if(reportResult.error)throw reportResult.error;if(callResult.error)throw callResult.error;if(businessResult.error)throw businessResult.error;if(orderResult.error)throw orderResult.error;if(auditResult.error)throw auditResult.error;
