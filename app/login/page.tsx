@@ -3,6 +3,7 @@ import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Mail, LockKeyhole, LogIn, UserPlus, ShieldCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import "./mobile-auth.css";
 import CustomerBrowser from "@/components/CustomerBrowser";
 type Mode = "login" | "signup" | "forgot";
 export default function LoginPage() {
