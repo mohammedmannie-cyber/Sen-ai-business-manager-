@@ -42,6 +42,17 @@ export default function OrdersManager({businessId}:{businessId:string}) {
     if(watchRef.current!==null){navigator.geolocation.clearWatch(watchRef.current);watchRef.current=null;}
     setTrackingId(null);
   }
+  function locationErrorMessage(error:unknown){
+    if(typeof window!=="undefined"&&!window.isSecureContext)return "Location sharing requires a secure HTTPS page. Open the app using its https:// address.";
+    const geo=error as GeolocationPositionError;
+    if(typeof geo?.code==="number"){
+      if(geo.code===1)return "Location permission was denied. On iPhone, open Settings → Privacy & Security → Location Services, allow Chrome while using the app and turn on Precise Location. Then open the site settings in Chrome and set Location to Allow. Reload and try again.";
+      if(geo.code===2)return "Your device could not determine its location. Turn on Location Services and GPS, move somewhere with a clearer signal, then try again.";
+      if(geo.code===3)return "Getting your GPS location took too long. Turn on Location Services, keep this page open, and try again.";
+    }
+    if(error instanceof Error)return error.message;
+    return "The browser could not access your location. Check that Location Services and this website's location permission are enabled.";
+  }
   async function startTracking(order:Order){
     if(!navigator.geolocation){setError("Location sharing is not supported by this browser.");return;}
     if(!order.customer_user_id){setError("Live tracking is available when the customer places the order while signed in.");return;}
@@ -58,7 +69,7 @@ export default function OrdersManager({businessId}:{businessId:string}) {
         try{await publishLocation(order,next);}catch(e){setError(e instanceof Error?e.message:"Could not update delivery location.");stopBrowserWatch();}
       },geoError=>setError(geoError.message||"Location permission was interrupted."),{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
       setTrackingId(order.id);setNotice("Live delivery location is now being shared with this customer.");
-    }catch(e){setError(e instanceof Error?e.message:"Could not start live location sharing. Check location permission.");}
+    }catch(e){setError(locationErrorMessage(e));}
     setBusy(null);
   }
   async function stopTracking(order:Order){
