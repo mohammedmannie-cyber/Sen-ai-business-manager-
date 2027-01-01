@@ -34,8 +34,8 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Only the SEN AI platform administrator can run this SMS test." }, 403);
     }
 
-    const clientId = Deno.env.get("ORANGE_SMS_CLIENT_ID");
-    const clientSecret = Deno.env.get("ORANGE_SMS_CLIENT_SECRET");
+    const clientId = Deno.env.get("ORANGE_SMS_CLIENT_ID")?.trim();
+    const clientSecret = Deno.env.get("ORANGE_SMS_CLIENT_SECRET")?.trim();
     if (!clientId || !clientSecret) {
       return json({ error: "Orange credentials are missing. Check Supabase Edge Function secrets." }, 500);
     }
@@ -56,8 +56,17 @@ Deno.serve(async (req: Request) => {
     });
     const tokenPayload = await tokenResponse.json().catch(() => ({}));
     if (!tokenResponse.ok || typeof tokenPayload.access_token !== "string") {
-      console.error("Orange OAuth failed", tokenResponse.status, tokenPayload);
-      return json({ error: "Orange authentication failed. Check the saved credentials and API activation.", orangeStatus: tokenResponse.status }, 502);
+      const orangeErrorCode = typeof tokenPayload?.error === "string" ? tokenPayload.error.slice(0, 120) : "unknown_error";
+      const orangeErrorDescription = typeof tokenPayload?.error_description === "string"
+        ? tokenPayload.error_description.slice(0, 300)
+        : typeof tokenPayload?.message === "string" ? tokenPayload.message.slice(0, 300) : "Orange did not provide a readable explanation.";
+      console.error("Orange OAuth failed", { status: tokenResponse.status, code: orangeErrorCode, description: orangeErrorDescription });
+      return json({
+        error: "Orange authentication failed. No SMS was sent and no SMS credit was used.",
+        orangeStatus: tokenResponse.status,
+        orangeErrorCode,
+        orangeErrorDescription,
+      }, 502);
     }
 
     const smsResponse = await fetch("https://api.orange.com/smsmessaging/v1/outbound/tel%3A%2B2210000/requests", {
