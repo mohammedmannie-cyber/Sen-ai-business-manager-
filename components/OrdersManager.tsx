@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
-type Order = { id:string; customer_name:string; customer_phone:string; customer_email:string|null; delivery_address:string|null; customer_note:string|null; status:string; total_amount:number|string; currency_code:string; source:string; created_at:string };
+type Order = { id:string; owner_id:string; customer_user_id:string|null; customer_name:string; customer_phone:string; customer_email:string|null; delivery_address:string|null; customer_note:string|null; status:string; total_amount:number|string; currency_code:string; source:string; created_at:string };
 type Item = { order_id:string; product_name:string; unit_price:number|string; quantity:number; line_total:number|string; image_url:string|null };
 
 export default function OrdersManager({businessId}:{businessId:string}) {
@@ -11,24 +11,65 @@ export default function OrdersManager({businessId}:{businessId:string}) {
   const [orders,setOrders]=useState<Order[]>([]);
   const [items,setItems]=useState<Item[]>([]);
   const [busy,setBusy]=useState<string|null>(null);
+  const [trackingId,setTrackingId]=useState<string|null>(null);
   const [notice,setNotice]=useState("");
   const [error,setError]=useState("");
+  const watchRef=useRef<number|null>(null);
+  const lastSentRef=useRef(0);
   const load=useCallback(async()=>{
     setError("");
-    const {data,error}=await db.from("business_orders").select("id,customer_name,customer_phone,customer_email,delivery_address,customer_note,status,total_amount,currency_code,source,created_at").eq("business_id",businessId).order("created_at",{ascending:false});
+    const {data,error}=await db.from("business_orders").select("id,owner_id,customer_user_id,customer_name,customer_phone,customer_email,delivery_address,customer_note,status,total_amount,currency_code,source,created_at").eq("business_id",businessId).order("created_at",{ascending:false});
     if(error){setError(error.message);return;}
     const rows=(data||[]) as Order[]; setOrders(rows);
     if(rows.length){const {data:lines,error:lineError}=await db.from("business_order_items").select("order_id,product_name,unit_price,quantity,line_total,image_url").in("order_id",rows.map(o=>o.id)); if(lineError){setError(lineError.message);return;} setItems((lines||[]) as Item[]);} else setItems([]);
   },[db,businessId]);
-  useEffect(()=>{void load();},[load]);
+  useEffect(()=>{void load();return()=>{if(watchRef.current!==null)navigator.geolocation?.clearWatch(watchRef.current);};},[load]);
   async function approve(order:Order){
     setBusy(order.id);setNotice("");setError("");
     const {error}=await db.from("business_orders").update({status:"confirmed",updated_at:new Date().toISOString()}).eq("id",order.id).eq("business_id",businessId).eq("status","pending");
     if(error)setError(error.message);else {setNotice("Order approved and marked confirmed.");await load();}
     setBusy(null);
   }
+  async function publishLocation(order:Order,position:GeolocationPosition){
+    const {error}=await db.from("order_delivery_locations").upsert({
+      order_id:order.id,business_id:businessId,owner_id:order.owner_id,
+      customer_user_id:order.customer_user_id,latitude:position.coords.latitude,
+      longitude:position.coords.longitude,sharing:true,updated_at:new Date().toISOString()
+    },{onConflict:"order_id"});
+    if(error)throw error;
+  }
+  function stopBrowserWatch(){
+    if(watchRef.current!==null){navigator.geolocation.clearWatch(watchRef.current);watchRef.current=null;}
+    setTrackingId(null);
+  }
+  async function startTracking(order:Order){
+    if(!navigator.geolocation){setError("Location sharing is not supported by this browser.");return;}
+    if(!order.customer_user_id){setError("Live tracking is available when the customer places the order while signed in.");return;}
+    if(!["confirmed","preparing","ready"].includes(order.status)){setError("Approve the order first. You can share delivery location while it is confirmed, preparing or ready.");return;}
+    setBusy(order.id);setError("");setNotice("");
+    try{
+      const position=await new Promise<GeolocationPosition>((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:15000,maximumAge:5000}));
+      await publishLocation(order,position);
+      stopBrowserWatch();
+      lastSentRef.current=Date.now();
+      watchRef.current=navigator.geolocation.watchPosition(async next=>{
+        if(Date.now()-lastSentRef.current<7000)return;
+        lastSentRef.current=Date.now();
+        try{await publishLocation(order,next);}catch(e){setError(e instanceof Error?e.message:"Could not update delivery location.");stopBrowserWatch();}
+      },geoError=>setError(geoError.message||"Location permission was interrupted."),{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
+      setTrackingId(order.id);setNotice("Live delivery location is now being shared with this customer.");
+    }catch(e){setError(e instanceof Error?e.message:"Could not start live location sharing. Check location permission.");}
+    setBusy(null);
+  }
+  async function stopTracking(order:Order){
+    setBusy(order.id);setError("");setNotice("");
+    stopBrowserWatch();
+    const {error}=await db.from("order_delivery_locations").update({sharing:false,updated_at:new Date().toISOString()}).eq("order_id",order.id).eq("owner_id",order.owner_id);
+    if(error)setError(error.message);else setNotice("Live location sharing stopped.");
+    setBusy(null);
+  }
   return <section style={{display:"grid",gap:14}}>
-    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap"}}><p>Orders from Browse shops appear here as Pending. Review the details and approve each order.</p><button type="button" onClick={()=>void load()}>Refresh orders</button></div>
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap"}}><p>Orders from Browse shops appear here as Pending. Review the details, approve each order and share delivery location when it is on the way.</p><button type="button" onClick={()=>void load()}>Refresh orders</button></div>
     {error&&<p role="alert" style={{color:"#b91c1c"}}>{error}</p>}{notice&&<p role="status">{notice}</p>}
     {!orders.length&&!error&&<p>No orders yet. Customer orders will show here when submitted.</p>}
     {orders.map(order=><article key={order.id} style={{border:"1px solid #dbe2f0",borderRadius:14,padding:14,display:"grid",gap:10}}>
@@ -39,6 +80,10 @@ export default function OrdersManager({businessId}:{businessId:string}) {
       <strong>Total: {Number(order.total_amount).toLocaleString()} {order.currency_code}</strong>
       <small>{new Date(order.created_at).toLocaleString()} · Source: {order.source}</small>
       {order.status==="pending"&&<button type="button" disabled={busy===order.id} onClick={()=>void approve(order)}>{busy===order.id?"Approving…":"Approve order"}</button>}
+      {["confirmed","preparing","ready"].includes(order.status)&&<div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>
+        {trackingId===order.id?<><span style={{fontSize:13,color:"#166534",fontWeight:700}}>Sharing live location</span><button type="button" disabled={busy===order.id} onClick={()=>void stopTracking(order)}>Stop sharing</button></>:<button type="button" disabled={busy===order.id} onClick={()=>void startTracking(order)}>{busy===order.id?"Starting…":"Start live delivery tracking"}</button>}
+        {!order.customer_user_id&&<small>Customer must be signed in to view live tracking.</small>}
+      </div>}
     </article>)}
   </section>;
 }
