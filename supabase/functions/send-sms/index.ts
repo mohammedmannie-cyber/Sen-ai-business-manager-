@@ -6,7 +6,10 @@ Deno.serve(async (req: Request) => {
   const hookSecret = Deno.env.get("SEND_SMS_HOOK_SECRET")?.trim();
   const clientId = Deno.env.get("ORANGE_SMS_CLIENT_ID")?.trim();
   const clientSecret = Deno.env.get("ORANGE_SMS_CLIENT_SECRET")?.trim();
-  if (!hookSecret || !clientId || !clientSecret) return Response.json({ error: "SMS service is not configured." }, { status: 500 });
+  if (!hookSecret || !clientId || !clientSecret) {
+    console.error("SEN AI SMS hook is missing required configuration.");
+    return Response.json({ error: "SMS service is not configured." }, { status: 500 });
+  }
 
   let event: { user?: { phone?: string }; sms?: { otp?: string } };
   try {
@@ -17,9 +20,15 @@ Deno.serve(async (req: Request) => {
     return Response.json({ error: "Invalid SMS hook signature." }, { status: 401 });
   }
 
-  const phone = event.user?.phone?.trim() ?? "";
+  // Supabase's hook payload may provide the Senegal number without the leading "+".
+  const rawPhone = event.user?.phone?.trim() ?? "";
+  const phoneDigits = rawPhone.replace(/\D/g, "");
+  const phone = phoneDigits.startsWith("221") && phoneDigits.length === 12
+    ? "+" + phoneDigits
+    : /^\+221\d{9}$/.test(rawPhone) ? rawPhone : "";
   const otp = event.sms?.otp?.trim() ?? "";
-  if (!/^\+[1-9]\d{7,14}$/.test(phone) || !/^\d{6}$/.test(otp)) {
+  if (!phone || !/^\d{6}$/.test(otp)) {
+    console.error("SEN AI SMS hook received an invalid phone or OTP format.");
     return Response.json({ error: "Invalid verification request." }, { status: 400 });
   }
 
@@ -54,7 +63,7 @@ Deno.serve(async (req: Request) => {
       console.error("Orange rejected SEN AI OTP SMS.", smsResponse.status);
       return Response.json({ error: "Orange rejected the verification SMS." }, { status: 502 });
     }
-    return Response.json({});
+    return new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } });
   } catch (error) {
     console.error("SEN AI OTP delivery failed.", error instanceof Error ? error.message : "Unknown error");
     return Response.json({ error: "The verification SMS could not be sent." }, { status: 502 });
