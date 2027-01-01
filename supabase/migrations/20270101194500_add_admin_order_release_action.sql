@@ -1,3 +1,9 @@
+alter table public.sen_ai_buyer_notices
+ drop constraint if exists sen_ai_buyer_notices_notice_type_check;
+alter table public.sen_ai_buyer_notices
+ add constraint sen_ai_buyer_notices_notice_type_check
+ check (notice_type = any (array['order_blocked','refund_requested','refund_processed','order_rejected','order_released']::text[]));
+
 create or replace function public.sen_ai_admin_release_order(p_order_id uuid,p_reason text default 'Admin investigation completed')
 returns jsonb language plpgsql security definer set search_path=public as $$
 declare v_order public.business_orders%rowtype;
