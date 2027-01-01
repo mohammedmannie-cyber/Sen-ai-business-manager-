@@ -82,7 +82,7 @@ export default function ShopLocationMap({ latitude, longitude, selectable = fals
     return () => {
       cancelled = true;
       marker?.remove();
-      tomtom?.destroy?.();
+      tomtom?.mapLibreMap.remove();
       mapRef.current = null;
       markerRef.current = null;
       tomtomRef.current = null;
