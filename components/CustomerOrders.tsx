@@ -1,5 +1,5 @@
 "use client";
-import { useCallback,useEffect,useState } from "react";
+import { useCallback,useEffect,useRef,useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import ShopLocationMap from "@/components/ShopLocationMap";
 type Order={id:string;customer_name:string;status:string;total_amount:number|string;currency_code:string;created_at:string;delivery_address:string|null;customer_note:string|null};
@@ -11,6 +11,7 @@ export default function CustomerOrders(){
  const [orders,setOrders]=useState<Order[]>([]);
  const [items,setItems]=useState<Item[]>([]);
  const [locations,setLocations]=useState<Record<string,DeliveryLocation>>({});
+ const orderIdsRef=useRef<string[]>([]);
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState("");
  const loadLocations=useCallback(async(orderIds:string[])=>{
@@ -25,7 +26,7 @@ export default function CustomerOrders(){
   setLoading(true);setError("");
   const {data,error}=await db.from("business_orders").select("id,customer_name,status,total_amount,currency_code,created_at,delivery_address,customer_note").order("created_at",{ascending:false});
   if(error){setError(error.message);setLoading(false);return;}
-  const rows=(data||[]) as Order[];setOrders(rows);
+  const rows=(data||[]) as Order[];orderIdsRef.current=rows.map(o=>o.id);setOrders(rows);
   if(rows.length){
    const {data:lines,error:lineError}=await db.from("business_order_items").select("order_id,product_name,quantity,line_total,image_url").in("order_id",rows.map(o=>o.id));
    if(lineError)setError(lineError.message);
@@ -40,15 +41,15 @@ export default function CustomerOrders(){
    if(data.user&&alive){
     channel=db.channel("customer-delivery-location-"+data.user.id)
      .on("postgres_changes",{event:"*",schema:"public",table:"order_delivery_locations",filter:"customer_user_id=eq."+data.user.id},()=>{
-      if(alive)void loadLocations(orders.map(o=>o.id));
+      if(alive)void loadLocations(orderIdsRef.current);
      }).subscribe();
    }
   });
   void load();
   const orderTimer=setInterval(()=>{if(alive)void load();},15000);
-  const locationTimer=setInterval(()=>{if(alive)void loadLocations(orders.map(o=>o.id));},10000);
+  const locationTimer=setInterval(()=>{if(alive)void loadLocations(orderIdsRef.current);},10000);
   return()=>{alive=false;clearInterval(orderTimer);clearInterval(locationTimer);if(channel)void db.removeChannel(channel);};
- },[load,loadLocations,db,orders]);
+ },[load,loadLocations,db]);
  return <section style={{display:"grid",gap:14}}>
   <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap"}}><p>Track your shop orders and see the delivery location when the shop shares it.</p><button type="button" onClick={()=>void load()}>Refresh</button></div>
   {loading&&<p>Loading your orders…</p>}{error&&<p role="alert" style={{color:"#b91c1c"}}>{error}</p>}
