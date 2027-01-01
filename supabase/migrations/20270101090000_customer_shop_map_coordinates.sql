@@ -18,7 +18,8 @@ do $$ begin
   end if;
 end $$;
 
-create or replace function public.get_customer_shop(business_id_input uuid)
+drop function if exists public.get_customer_shop(uuid);
+create function public.get_customer_shop(business_id_input uuid)
 returns table(
   business_id uuid,
   business_name text,
@@ -57,3 +58,5 @@ as $function$
     and exists(select 1 from public.business_products p where p.business_id=b.id and p.is_active=true)
   limit 1;
 $function$;
+revoke all on function public.get_customer_shop(uuid) from public;
+grant execute on function public.get_customer_shop(uuid) to anon, authenticated, service_role;
