@@ -45,6 +45,7 @@ export default function ShopLocationMap({ latitude, longitude, selectable = fals
         const center: [number, number] = hasLocation ? [longitude, latitude] : DEFAULT_CENTER;
         maplibregl.setWorkerUrl(`/maplibre/maplibre-gl-worker.mjs?v=${maplibregl.getVersion()}`);
         maplibregl.setWorkerUrl(`/maplibre/maplibre-gl-worker.mjs?v=${maplibregl.getVersion()}`);
+        maplibregl.setWorkerUrl(`/maplibre/maplibre-gl-worker.mjs?v=${maplibregl.getVersion()}`);
         TomTomConfig.instance.put({ apiKey: config.key, language: "en-US" });
         tomtom = new TomTomMap({
           
