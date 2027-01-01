@@ -37,7 +37,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const senderAddress = Deno.env.get("ORANGE_SMS_SENDER_ADDRESS")?.trim() || "tel:+2210000";
-    const senderName = Deno.env.get("ORANGE_SMS_SENDER_NAME")?.trim() || "SEN AI";
+    const senderName = Deno.env.get("ORANGE_SMS_SENDER_NAME")?.trim() || "NEXORA";
     const smsResponse = await fetch("https://api.orange.com/smsmessaging/v1/outbound/" + encodeURIComponent(senderAddress) + "/requests", {
       method: "POST",
       headers: { Authorization: "Bearer " + token.access_token, "Content-Type": "application/json", Accept: "application/json" },
