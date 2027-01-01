@@ -41,7 +41,6 @@ export default function ShopLocationMap({ latitude, longitude, selectable = fals
           style: `https://api.maptiler.com/maps/streets-v2/style.json?key=${encodeURIComponent(config.key)}`,
           center,
           zoom: hasLocation ? 15 : 11,
-          attributionControl: true
         });
         map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
         marker = new maplibregl.Marker({ color: "#1457e8", draggable: selectable })
