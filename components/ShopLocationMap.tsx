@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { TomTomMap } from "@tomtom-org/maps-sdk/map";
+import { TomTomConfig } from "@tomtom-org/maps-sdk/core";
 import maplibregl, { type Map as MapLibreMap, type Marker } from "maplibre-gl";
 
 type Props = {
@@ -41,10 +42,9 @@ export default function ShopLocationMap({ latitude, longitude, selectable = fals
 
         const hasLocation = latitude !== null && longitude !== null;
         const center: [number, number] = hasLocation ? [longitude, latitude] : DEFAULT_CENTER;
+        TomTomConfig.instance.put({ apiKey: config.key, language: "en-US" });
         tomtom = new TomTomMap({
-          apiKey: config.key,
-          style: "streetLight",
-          language: "en-US",
+          
           mapLibre: {
             container: containerRef.current,
             center,
