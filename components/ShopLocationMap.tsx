@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { TomTomMap } from "@tomtom-org/maps-sdk/map";
 import maplibregl, { type Map as MapLibreMap, type Marker } from "maplibre-gl";
 
 type Props = {
@@ -17,6 +18,7 @@ export default function ShopLocationMap({ latitude, longitude, selectable = fals
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const markerRef = useRef<Marker | null>(null);
+  const tomtomRef = useRef<TomTomMap | null>(null);
   const onChangeRef = useRef(onChange);
   const [mapError, setMapError] = useState("");
   const [ready, setReady] = useState(false);
@@ -25,36 +27,31 @@ export default function ShopLocationMap({ latitude, longitude, selectable = fals
 
   useEffect(() => {
     let cancelled = false;
-    let map: MapLibreMap | null = null;
     let marker: Marker | null = null;
+    let tomtom: TomTomMap | null = null;
     async function initialise() {
       try {
         const response = await fetch("/api/map-config", { cache: "no-store" });
         if (!response.ok) throw new Error(response.status === 503
-          ? "Map key is missing from Vercel Production environment variables."
+          ? "TomTom API key is missing from Vercel Production environment variables."
           : "The app could not read its map configuration.");
         const config = await response.json() as { key?: string };
-        if (!config.key) throw new Error("MapTiler key is empty. Check PUBLIC_MAPTILER_KEY in Vercel.");
-        if (cancelled || !containerRef.current) return;
-
-        const styleUrl = `https://api.maptiler.com/maps/streets-v2/style.json?key=${encodeURIComponent(config.key)}`;
-        const styleResponse = await fetch(styleUrl);
-        if (!styleResponse.ok) {
-          if (styleResponse.status === 401 || styleResponse.status === 403) {
-            throw new Error("MapTiler rejected the key (401/403). Check that the key is active and that https://sen-ai-business-manager.vercel.app is allowed in MapTiler key HTTP origins.");
-          }
-          throw new Error(`MapTiler style request failed (HTTP ${styleResponse.status}). Check the key and Streets v2 access.`);
-        }
+        if (!config.key) throw new Error("TomTom API key is empty. Check TOMTOM_API_KEY in Vercel.");
         if (cancelled || !containerRef.current) return;
 
         const hasLocation = latitude !== null && longitude !== null;
         const center: [number, number] = hasLocation ? [longitude, latitude] : DEFAULT_CENTER;
-        map = new maplibregl.Map({
-          container: containerRef.current,
-          style: styleUrl,
-          center,
-          zoom: hasLocation ? 15 : 11,
+        tomtom = new TomTomMap({
+          apiKey: config.key,
+          style: "streetLight",
+          language: "en-US",
+          mapLibre: {
+            container: containerRef.current,
+            center,
+            zoom: hasLocation ? 15 : 11,
+          },
         });
+        const map = tomtom.mapLibreMap;
         map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
         marker = new maplibregl.Marker({ color: "#1457e8", draggable: selectable })
           .setLngLat(center).addTo(map);
@@ -70,22 +67,24 @@ export default function ShopLocationMap({ latitude, longitude, selectable = fals
         }
         map.on("load", () => { if (!cancelled) setReady(true); });
         map.on("error", event => {
-          const detail = event.error instanceof Error ? event.error.message : "A map tile or style resource failed to load.";
-          if (!cancelled) setMapError(`Map display error: ${detail}`);
+          const detail = event.error instanceof Error ? event.error.message : "A TomTom map resource failed to load.";
+          if (!cancelled) setMapError(`TomTom map display error: ${detail}`);
         });
         mapRef.current = map;
         markerRef.current = marker;
+        tomtomRef.current = tomtom;
       } catch (error) {
-        if (!cancelled) setMapError(error instanceof Error ? error.message : "Map could not be loaded.");
+        if (!cancelled) setMapError(error instanceof Error ? error.message : "TomTom map could not be loaded.");
       }
     }
     void initialise();
     return () => {
       cancelled = true;
       marker?.remove();
-      map?.remove();
+      tomtom?.destroy?.();
       mapRef.current = null;
       markerRef.current = null;
+      tomtomRef.current = null;
     };
   }, [selectable]);
 
