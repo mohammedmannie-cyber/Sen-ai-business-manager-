@@ -1,12 +1,13 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
+import ShopLocationMap from "@/components/ShopLocationMap";
 
 type Product = { id: string; name: string; description: string; price: number; currency_code: string; image_url: string | null; is_active: boolean };
-type Profile = { store_description: string | null; address: string | null; city: string | null; phone: string | null; currency_code: string; store_enabled: boolean };
+type Profile = { store_description: string | null; address: string | null; city: string | null; phone: string | null; currency_code: string; store_enabled: boolean; map_latitude: number | null; map_longitude: number | null };
 export default function StoreManager({ businessId, onClose }: { businessId: string; onClose?: () => void }) {
   const db = createClient();
-  const [profile, setProfile] = useState<Profile>({ store_description: "", address: "", city: "", phone: "", currency_code: "XOF", store_enabled: true });
+  const [profile, setProfile] = useState<Profile>({ store_description: "", address: "", city: "", phone: "", currency_code: "XOF", store_enabled: true, map_latitude: null, map_longitude: null });
   const [photo, setPhoto] = useState("");
   const [profileSaved, setProfileSaved] = useState(false);
   const [editingProfile, setEditingProfile] = useState(true);
@@ -22,7 +23,7 @@ export default function StoreManager({ businessId, onClose }: { businessId: stri
   async function load() {
     setError("");
     const [p, prods, b] = await Promise.all([
-      db.from("business_profiles").select("store_description,address,city,phone,currency_code,store_enabled").eq("business_id", businessId).maybeSingle(),
+      db.from("business_profiles").select("store_description,address,city,phone,currency_code,store_enabled,map_latitude,map_longitude").eq("business_id", businessId).maybeSingle(),
       db.from("business_products").select("id,name,description,price,currency_code,image_url,is_active").eq("business_id", businessId).order("created_at", { ascending: false }),
       db.from("businesses").select("name,profile_image_url,shop_verification_status").eq("id", businessId).single()
     ]);
@@ -57,7 +58,7 @@ export default function StoreManager({ businessId, onClose }: { businessId: stri
   async function saveProfile(e: FormEvent) {
     e.preventDefault(); setBusy(true); setNotice(""); setError("");
     try {
-      const { error: profileError } = await db.from("business_profiles").upsert({ business_id: businessId, store_description: profile.store_description, address: profile.address, city: profile.city, phone: profile.phone, currency_code: profile.currency_code.toUpperCase(), store_enabled: profile.store_enabled }, { onConflict: "business_id" });
+      const { error: profileError } = await db.from("business_profiles").upsert({ business_id: businessId, store_description: profile.store_description, address: profile.address, city: profile.city, phone: profile.phone, currency_code: profile.currency_code.toUpperCase(), store_enabled: profile.store_enabled, map_latitude: profile.map_latitude, map_longitude: profile.map_longitude }, { onConflict: "business_id" });
       if (profileError) throw profileError;
       const { error: photoError } = await db.from("businesses").update({ name: shopName.trim() }).eq("id", businessId);
       if (!shopName.trim()) throw new Error("Enter your shop name.");
@@ -98,6 +99,7 @@ export default function StoreManager({ businessId, onClose }: { businessId: stri
       <label>Shop profile photo — camera capture only (daylight; no paper/printed photos)</label><button type="button" onClick={() => setProfileCameraOpen(v => !v)} disabled={busy}>{profileCameraOpen ? "Close camera" : "Open camera to capture shop photo"}</button>{profileCameraOpen && <CameraCapture onCapture={async (dataUrl, capturedAt) => { setBusy(true); setError(""); setNotice(""); try { const photoBase64 = dataUrl.split(",")[1] || ""; const { data, error: fnError } = await db.functions.invoke("shop-verification", { body: { action: "profile_photo", businessId, photoBase64 } }); if (fnError || data?.error) throw new Error(data?.error || fnError?.message || "Profile photo rejected."); setPhoto(data.photoUrl); setNotice("Shop photo accepted by server and saved."); setProfileCameraOpen(false); } catch (e) { setError(e instanceof Error ? e.message : "Camera photo rejected."); } finally { setBusy(false); } }} />}{photo && <img src={photo} alt="Shop profile preview" style={{ width: 160, height: 160, objectFit: "cover", borderRadius: 16 }} />}
       <label>Address<input value={profile.address || ""} onChange={e => setProfile({ ...profile, address: e.target.value })} maxLength={300} /></label>
       <label>City<input value={profile.city || ""} onChange={e => setProfile({ ...profile, city: e.target.value })} maxLength={100} /></label>
+      <section style={{display:"grid",gap:8,marginTop:4}}><h3 style={{margin:"4px 0"}}>Shop location on customer map</h3><p style={{margin:0,fontSize:13,color:"#526079"}}>Choose the exact shop entrance or building. Customers will see this pin on your public shop profile.</p><ShopLocationMap latitude={profile.map_latitude} longitude={profile.map_longitude} selectable onChange={(map_latitude,map_longitude)=>setProfile(current=>({...current,map_latitude,map_longitude}))}/><button type="button" onClick={()=>{if(!navigator.geolocation){setError("GPS is not available on this device.");return;}navigator.geolocation.getCurrentPosition(position=>setProfile(current=>({...current,map_latitude:position.coords.latitude,map_longitude:position.coords.longitude})),()=>setError("Please allow location access or tap the map to choose the shop location."),{enableHighAccuracy:true,timeout:15000});}}>Use my current shop location</button>{profile.map_latitude!==null&&profile.map_longitude!==null?<small>Selected: {profile.map_latitude.toFixed(6)}, {profile.map_longitude.toFixed(6)}</small>:<small>No map pin selected yet. Tap the map to choose one.</small>}</section>
       <label>Phone<input value={profile.phone || ""} onChange={e => setProfile({ ...profile, phone: e.target.value })} maxLength={30} /></label>
       <label>Currency (ISO code)<input value={profile.currency_code} onChange={e => setProfile({ ...profile, currency_code: e.target.value.toUpperCase() })} maxLength={3} minLength={3} required /></label>
       <label style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" checked={profile.store_enabled} onChange={e => setProfile({ ...profile, store_enabled: e.target.checked })} /> Shop is open to customers</label>
