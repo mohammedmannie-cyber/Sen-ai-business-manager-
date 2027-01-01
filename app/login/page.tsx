@@ -2,20 +2,18 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, CheckCircle2, Phone, ShieldCheck, Store, UserPlus } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Phone, ShieldCheck, Store } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import CustomerBrowser from "@/components/CustomerBrowser";
 
-type Mode = "login" | "register";
+type Mode = "login" | "register" | "migrate";
 type Stage = "phone" | "otp";
 
 function normalizeSenegalPhone(value: string) {
   let digits = value.replace(/\D/g, "");
   if (digits.startsWith("221")) digits = digits.slice(3);
   if (digits.startsWith("0") && digits.length === 10) digits = digits.slice(1);
-  if (digits.length !== 9) {
-    throw new Error("Enter a valid 9-digit Senegal phone number.");
-  }
+  if (digits.length !== 9) throw new Error("Enter a valid 9-digit Senegal phone number.");
   return `+221${digits}`;
 }
 
@@ -33,6 +31,8 @@ export default function LoginPage() {
   const [otp, setOtp] = useState("");
   const [businessName, setBusinessName] = useState("");
   const [businessType, setBusinessType] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [countdown, setCountdown] = useState(0);
   const [message, setMessage] = useState("");
@@ -64,16 +64,26 @@ export default function LoginPage() {
       }
       const normalized = normalizeSenegalPhone(phoneInput);
       const supabase = createClient();
-      const { error: sendError } = await supabase.auth.signInWithOtp({
-        phone: normalized,
-        options: {
-          shouldCreateUser: mode === "register",
-          ...(mode === "register"
-            ? { data: { business_name: businessName.trim(), business_type: businessType.trim() } }
-            : {}),
-        },
-      });
-      if (sendError) throw sendError;
+
+      if (mode === "migrate") {
+        if (!email.trim() || !password) throw new Error("Enter your current account email and password to link your phone once.");
+        const { error: loginError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+        if (loginError) throw loginError;
+        const { error: updateError } = await supabase.auth.updateUser({ phone: normalized });
+        if (updateError) throw updateError;
+      } else {
+        const { error: sendError } = await supabase.auth.signInWithOtp({
+          phone: normalized,
+          options: {
+            shouldCreateUser: mode === "register",
+            ...(mode === "register"
+              ? { data: { business_name: businessName.trim(), business_type: businessType.trim() } }
+              : {}),
+          },
+        });
+        if (sendError) throw sendError;
+      }
+
       setPhone(normalized);
       setStage("otp");
       setCountdown(60);
@@ -99,17 +109,14 @@ export default function LoginPage() {
       const { data, error: verifyError } = await supabase.auth.verifyOtp({
         phone,
         token: otp,
-        type: "sms",
+        type: mode === "migrate" ? "phone_change" : "sms",
       });
       if (verifyError) throw verifyError;
       if (!data.user) throw new Error("Verification succeeded but no account session was returned.");
 
       if (mode === "register") {
         const { data: existingBusiness, error: lookupError } = await supabase
-          .from("businesses")
-          .select("id")
-          .eq("owner_id", data.user.id)
-          .limit(1);
+          .from("businesses").select("id").eq("owner_id", data.user.id).limit(1);
         if (lookupError) throw lookupError;
         if (!existingBusiness?.length) {
           const { error: createBusinessError } = await supabase.from("businesses").insert({
@@ -119,25 +126,17 @@ export default function LoginPage() {
           });
           if (createBusinessError) throw createBusinessError;
         }
-      } else {
+      } else if (mode === "login") {
         const { data: ownedBusinesses, error: businessError } = await supabase
-          .from("businesses")
-          .select("id")
-          .eq("owner_id", data.user.id)
-          .limit(1);
+          .from("businesses").select("id").eq("owner_id", data.user.id).limit(1);
         if (businessError) throw businessError;
-
         let hasWorkspace = Boolean(ownedBusinesses?.length);
         if (!hasWorkspace) {
           const { data: memberships, error: membershipError } = await supabase
-            .from("business_inbox_members")
-            .select("business_id")
-            .eq("user_id", data.user.id)
-            .limit(1);
+            .from("business_inbox_members").select("business_id").eq("user_id", data.user.id).limit(1);
           if (membershipError) throw membershipError;
           hasWorkspace = Boolean(memberships?.length);
         }
-
         if (!hasWorkspace) {
           await supabase.auth.signOut();
           throw new Error("This phone number is not linked to a registered SEN AI business. Register your shop or company, or ask the business owner to add you.");
@@ -160,11 +159,10 @@ export default function LoginPage() {
     setMessage("");
     try {
       const supabase = createClient();
-      const { error: resendError } = await supabase.auth.signInWithOtp({
-        phone,
-        options: { shouldCreateUser: mode === "register" },
-      });
-      if (resendError) throw resendError;
+      const result = mode === "migrate"
+        ? await supabase.auth.resend({ type: "phone_change", phone })
+        : await supabase.auth.signInWithOtp({ phone, options: { shouldCreateUser: mode === "register" } });
+      if (result.error) throw result.error;
       setCountdown(60);
       setMessage("A new verification code has been requested.");
     } catch (err) {
@@ -174,84 +172,74 @@ export default function LoginPage() {
     }
   }
 
+  const title = mode === "login" ? "Welcome back" : mode === "register" ? "Register your business" : "Connect your existing account";
+  const description = mode === "login"
+    ? "Sign in securely with your Senegal phone number. We will send you a one-time code."
+    : mode === "register"
+      ? "Create your SEN AI account with your phone number and registered shop or company details."
+      : "Use your current account once to connect and verify your phone. After that, sign in with phone OTP.";
+
   return (
     <main className="auth-page">
       <section className="auth-card">
         <div className="auth-brand">
-          <div className="auth-lock-logo" aria-hidden="true">
-            <Store size={42} strokeWidth={1.7} />
-            <span>SEN</span>
-          </div>
-          <div className="auth-logo-copy">
-            <div className="auth-brand-name">SEN AI<sup>™</sup></div>
-            <div className="auth-brand-sub">BUSINESS MANAGER</div>
-          </div>
+          <div className="auth-lock-logo" aria-hidden="true"><Store size={42} strokeWidth={1.7} /><span>SEN</span></div>
+          <div className="auth-logo-copy"><div className="auth-brand-name">SEN AI<sup>™</sup></div><div className="auth-brand-sub">BUSINESS MANAGER</div></div>
         </div>
 
         {stage === "phone" ? (
           <>
-            <h1>{mode === "login" ? <>Welcome <span>back</span></> : "Register your business"}</h1>
-            <p className="auth-description">
-              {mode === "login"
-                ? "Sign in securely with your Senegal phone number. We will send you a one-time code."
-                : "Create your SEN AI account with your phone number and registered shop or company details."}
-            </p>
-
+            <h1>{title}</h1>
+            <p className="auth-description">{description}</p>
             <div className="auth-tabs" role="tablist" aria-label="Account access">
-              <button type="button" role="tab" aria-selected={mode === "login"} className={mode === "login" ? "selected" : ""} onClick={() => changeMode("login")}>Log in</button>
-              <button type="button" role="tab" aria-selected={mode === "register"} className={mode === "register" ? "selected" : ""} onClick={() => changeMode("register")}>Register business</button>
+              <button type="button" role="tab" aria-selected={mode === "login"} className={mode === "login" ? "selected" : ""} onClick={() => changeMode("login")}>Phone login</button>
+              <button type="button" role="tab" aria-selected={mode === "register"} className={mode === "register" ? "selected" : ""} onClick={() => changeMode("register")}>New business</button>
             </div>
 
             <form onSubmit={sendCode} className="auth-form">
               {mode === "register" && (
                 <>
                   <label htmlFor="business-name">Shop or company name</label>
-                  <div className="auth-input-wrap">
-                    <Store className="auth-field-icon" size={22} />
-                    <input id="business-name" type="text" autoComplete="organization" required value={businessName} onChange={(event) => setBusinessName(event.target.value)} placeholder="Your shop or company name" />
-                  </div>
+                  <div className="auth-input-wrap"><Store className="auth-field-icon" size={22} /><input id="business-name" type="text" autoComplete="organization" required value={businessName} onChange={(event) => setBusinessName(event.target.value)} placeholder="Your shop or company name" /></div>
                   <label htmlFor="business-type">Business type</label>
-                  <div className="auth-input-wrap">
-                    <Store className="auth-field-icon" size={22} />
-                    <input id="business-type" type="text" required value={businessType} onChange={(event) => setBusinessType(event.target.value)} placeholder="Shop, restaurant, services…" />
-                  </div>
+                  <div className="auth-input-wrap"><Store className="auth-field-icon" size={22} /><input id="business-type" type="text" required value={businessType} onChange={(event) => setBusinessType(event.target.value)} placeholder="Shop, restaurant, services…" /></div>
                 </>
               )}
 
-              <label htmlFor="phone-number">Phone number</label>
-              <div className="auth-input-wrap">
-                <Phone className="auth-field-icon" size={22} />
-                <span aria-hidden="true" style={{ color: "#536177", fontWeight: 700, whiteSpace: "nowrap" }}>+221</span>
-                <input id="phone-number" type="tel" inputMode="numeric" autoComplete="tel-national" required value={phoneInput} onChange={(event) => setPhoneInput(event.target.value)} placeholder="77 123 45 67" aria-label="Senegal phone number" />
-              </div>
+              {mode === "migrate" && (
+                <>
+                  <label htmlFor="existing-email">Current account email</label>
+                  <input id="existing-email" type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Your current email address" />
+                  <label htmlFor="existing-password">Current account password (one-time migration only)</label>
+                  <input id="existing-password" type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Current password" />
+                </>
+              )}
+
+              <label htmlFor="phone-number">Senegal phone number</label>
+              <div className="auth-input-wrap"><Phone className="auth-field-icon" size={22} /><span aria-hidden="true" style={{ color: "#536177", fontWeight: 700, whiteSpace: "nowrap" }}>+221</span><input id="phone-number" type="tel" inputMode="numeric" autoComplete="tel-national" required value={phoneInput} onChange={(event) => setPhoneInput(event.target.value)} placeholder="77 123 45 67" aria-label="Senegal phone number" /></div>
 
               {error && <div className="auth-error" role="alert">{error}</div>}
               {message && <div className="auth-message" role="status">{message}</div>}
               <button className="auth-submit" type="submit" disabled={busy}>
-                {busy ? "Sending code…" : <><Phone size={20} /> Send verification code</>}
+                {busy ? "Please wait…" : <><Phone size={20} /> {mode === "migrate" ? "Connect phone and send code" : "Send verification code"}</>}
               </button>
             </form>
 
+            {mode === "login" && <button type="button" className="auth-create" onClick={() => changeMode("migrate")}>Already have an account? Connect your phone once</button>}
+            {mode === "migrate" && <button type="button" className="auth-create" onClick={() => changeMode("login")}>Back to phone login</button>}
             <div className="auth-security"><ShieldCheck size={17} />Secure phone verification powered by SEN AI.</div>
           </>
         ) : (
           <>
-            <button type="button" className="auth-forgot" onClick={() => { setStage("phone"); setOtp(""); setError(""); setMessage(""); }}>
-              <ArrowLeft size={16} /> Change phone number
-            </button>
+            <button type="button" className="auth-forgot" onClick={() => { setStage("phone"); setOtp(""); setError(""); setMessage(""); }}><ArrowLeft size={16} /> Change phone number</button>
             <h1>Verify your phone</h1>
             <p className="auth-description">Enter the 6-digit code sent to <strong>{phone}</strong>.</p>
             <form onSubmit={verifyCode} className="auth-form">
               <label htmlFor="otp-code">Verification code</label>
-              <div className="auth-input-wrap">
-                <ShieldCheck className="auth-field-icon" size={22} />
-                <input id="otp-code" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={otp} onChange={(event) => setOtp(event.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="Enter 6-digit code" />
-              </div>
+              <div className="auth-input-wrap"><ShieldCheck className="auth-field-icon" size={22} /><input id="otp-code" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={otp} onChange={(event) => setOtp(event.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="Enter 6-digit code" /></div>
               {error && <div className="auth-error" role="alert">{error}</div>}
               {message && <div className="auth-message" role="status">{message}</div>}
-              <button className="auth-submit" type="submit" disabled={busy || otp.length !== 6}>
-                {busy ? "Verifying…" : <><CheckCircle2 size={20} /> Verify and continue</>}
-              </button>
+              <button className="auth-submit" type="submit" disabled={busy || otp.length !== 6}>{busy ? "Verifying…" : <><CheckCircle2 size={20} /> Verify and continue</>}</button>
             </form>
             <div className="auth-security">
               {countdown > 0 ? `You can request another code in ${countdown}s.` : "Didn't receive the SMS?"}
