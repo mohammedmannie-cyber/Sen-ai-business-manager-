@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import ShopLocationMap from "@/components/ShopLocationMap";
 
 type ChatBusiness = { name: string; profile_image_url: string | null; account_code?: string };
 type ChatMessage = { id: string; sender: "customer" | "owner" | "assistant"; content: string; created_at: string };
@@ -34,6 +35,8 @@ type ShopDetail = {
   phone: string | null;
   profile_image_url: string | null;
   currency_code: string;
+  map_latitude: number | null;
+  map_longitude: number | null;
   products: ShopProduct[];
 };
 
@@ -305,6 +308,12 @@ export default function CustomerBrowser({ launchSignal = 0 }: { launchSignal?: n
                 <p style={{ color: "#526079" }}>{selected.store_description || selected.business_type}{selected.city ? " · " + selected.city : ""}{selected.country ? " · " + selected.country : ""}</p>
                 {selected.address && <p style={{ margin: "6px 0", fontSize: 14 }}>📍 {selected.address}</p>}
                 {selected.phone && <p style={{ margin: "6px 0", fontSize: 14 }}>☎ {selected.phone}</p>}
+                {selected.map_latitude !== null && selected.map_longitude !== null && <section style={{display:"grid",gap:8,marginTop:14,padding:10,border:"1px solid #e5eaf2",borderRadius:14}}>
+                  <h3 style={{margin:"2px 0"}}>📍 Find this shop</h3>
+                  <ShopLocationMap latitude={selected.map_latitude} longitude={selected.map_longitude} height={220}/>
+                  <a href={`https://www.google.com/maps/dir/?api=1&destination=${selected.map_latitude},${selected.map_longitude}`} target="_blank" rel="noopener noreferrer" style={{display:"block",textAlign:"center",padding:11,borderRadius:10,background:"#1457e8",color:"#fff",fontWeight:700,textDecoration:"none"}}>Get directions</a>
+                </section>}
+
                 <h3 style={{ margin: "18px 0 10px" }}>Products</h3>
                 {orderMessage && <p role="status" style={{ padding: 12, borderRadius: 12, background: "#ecfdf3", color: "#027a48" }}>{orderMessage}</p>}
                 {error && <p role="alert" style={{ color: "#b42318", fontSize: 13 }}>{error}</p>}
