@@ -112,7 +112,7 @@ export default function Home() {
     const {data:{user},error:authError}=await db.auth.getUser();
     if(authError) {setError(authError.message);return;}
     if(!user) {setSessionReady(true);return;}
-    setUserEmail(user.email??"");setCurrentUserId(user.id);setIsAdmin(isAuthorizedAdmin(user));
+    setUserEmail(user.email??user.phone??"");setCurrentUserId(user.id);setIsAdmin(isAuthorizedAdmin(user));
     // Authorized admin can view all business workspaces; other users remain scoped to owned/shared workspaces.
     const businessQuery=db.from("businesses").select("id,owner_id,name,business_type,website,knowledge,created_at,profile_image_url,account_code");
     let scopedQuery=businessQuery;
