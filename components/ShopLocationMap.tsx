@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { TomTomMap } from "@tomtom-org/maps-sdk/map";
 import { TomTomConfig } from "@tomtom-org/maps-sdk/core";
-import maplibregl, { type Map as MapLibreMap, type Marker } from "maplibre-gl";
+import * as maplibregl from "maplibre-gl";
+import type { Map as MapLibreMap, Marker } from "maplibre-gl";
 
 type Props = {
   latitude: number | null;
