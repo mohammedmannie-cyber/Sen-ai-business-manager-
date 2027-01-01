@@ -30,15 +30,28 @@ export default function ShopLocationMap({ latitude, longitude, selectable = fals
     async function initialise() {
       try {
         const response = await fetch("/api/map-config", { cache: "no-store" });
-        if (!response.ok) throw new Error("Map configuration is not available.");
+        if (!response.ok) throw new Error(response.status === 503
+          ? "Map key is missing from Vercel Production environment variables."
+          : "The app could not read its map configuration.");
         const config = await response.json() as { key?: string };
-        if (!config.key) throw new Error("Map key is missing. Please check the Vercel environment setting.");
+        if (!config.key) throw new Error("MapTiler key is empty. Check PUBLIC_MAPTILER_KEY in Vercel.");
         if (cancelled || !containerRef.current) return;
+
+        const styleUrl = `https://api.maptiler.com/maps/streets-v2/style.json?key=${encodeURIComponent(config.key)}`;
+        const styleResponse = await fetch(styleUrl);
+        if (!styleResponse.ok) {
+          if (styleResponse.status === 401 || styleResponse.status === 403) {
+            throw new Error("MapTiler rejected the key (401/403). Check that the key is active and that https://sen-ai-business-manager.vercel.app is allowed in MapTiler key HTTP origins.");
+          }
+          throw new Error(`MapTiler style request failed (HTTP ${styleResponse.status}). Check the key and Streets v2 access.`);
+        }
+        if (cancelled || !containerRef.current) return;
+
         const hasLocation = latitude !== null && longitude !== null;
         const center: [number, number] = hasLocation ? [longitude, latitude] : DEFAULT_CENTER;
         map = new maplibregl.Map({
           container: containerRef.current,
-          style: `https://api.maptiler.com/maps/streets-v2/style.json?key=${encodeURIComponent(config.key)}`,
+          style: styleUrl,
           center,
           zoom: hasLocation ? 15 : 11,
         });
@@ -56,7 +69,10 @@ export default function ShopLocationMap({ latitude, longitude, selectable = fals
           });
         }
         map.on("load", () => { if (!cancelled) setReady(true); });
-        map.on("error", () => { if (!cancelled) setMapError("The map could not load. Check the MapTiler key and allowed website origins."); });
+        map.on("error", event => {
+          const detail = event.error instanceof Error ? event.error.message : "A map tile or style resource failed to load.";
+          if (!cancelled) setMapError(`Map display error: ${detail}`);
+        });
         mapRef.current = map;
         markerRef.current = marker;
       } catch (error) {
