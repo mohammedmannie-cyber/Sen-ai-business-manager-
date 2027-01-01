@@ -7,8 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "predev": "node scripts/copy-maplibre-worker.mjs",
-    "prebuild": "node scripts/copy-maplibre-worker.mjs"
+    "predev": "node -e \"const fs=require('node:fs');const p=require('node:path');const s=p.join(process.cwd(),'node_modules/maplibre-gl/dist');const d=p.join(process.cwd(),'public/maplibre');fs.mkdirSync(d,{recursive:true});for(const f of ['maplibre-gl-worker.mjs','maplibre-gl-shared.mjs'])fs.copyFileSync(p.join(s,f),p.join(d,f));\"",
+    "prebuild": "node -e \"const fs=require('node:fs');const p=require('node:path');const s=p.join(process.cwd(),'node_modules/maplibre-gl/dist');const d=p.join(process.cwd(),'public/maplibre');fs.mkdirSync(d,{recursive:true});for(const f of ['maplibre-gl-worker.mjs','maplibre-gl-shared.mjs'])fs.copyFileSync(p.join(s,f),p.join(d,f));\""
   },
   "dependencies": {
     "@supabase/ssr": "0.12.2",
