@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import ShopLocationMap from "@/components/ShopLocationMap";
+import CustomerLoyaltyCard from "@/components/CustomerLoyaltyCard";
 
 type ChatBusiness = { id: string; name: string; profile_image_url: string | null };
 type ChatAttachment = { name: string; content_type: string; signedUrl?: string | null; size?: number };
@@ -369,6 +370,7 @@ export default function CustomerBrowser({ launchSignal = 0 }: { launchSignal?: n
                 <button type="button" onClick={() => setSelected(null)} style={{ border: 0, background: "transparent", color: "#1457e8", padding: "4px 0 12px", cursor: "pointer" }}>← Back to search</button>
                 {selected.profile_image_url && <img src={selected.profile_image_url} alt={selected.business_name} style={{ width: "100%", height: 150, objectFit: "cover", borderRadius: 14, marginBottom: 12 }} />}
                 <p style={{ color: "#526079" }}>{selected.store_description || selected.business_type}{selected.city ? " · " + selected.city : ""}{selected.country ? " · " + selected.country : ""}</p>
+                <CustomerLoyaltyCard businessId={selected.business_id}/>
                 {selected.address && <p style={{ margin: "6px 0", fontSize: 14 }}>📍 {selected.address}</p>}
                 {selected.phone && <p style={{ margin: "6px 0", fontSize: 14 }}>☎ {selected.phone}</p>}
                 {selected.map_latitude !== null && selected.map_longitude !== null && <section style={{display:"grid",gap:8,marginTop:14,padding:10,border:"1px solid #e5eaf2",borderRadius:14}}>
