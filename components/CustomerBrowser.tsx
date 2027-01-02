@@ -135,14 +135,14 @@ export default function CustomerBrowser({ launchSignal = 0 }: { launchSignal?: n
     if (!chatConversationId || !chatToken) return;
     if (file.size > 8 * 1024 * 1024) { setChatError("Files must be smaller than 8 MB."); return; }
     const allowed = ["image/jpeg","image/png","image/webp","application/pdf","audio/webm","audio/mp4","audio/mpeg","audio/wav","audio/ogg"];
-    if (!allowed.includes(file.type)) { setChatError("Please choose a JPG, PNG, WebP, PDF or audio file."); return; }
+    if (!allowed.includes(file.type.split(";")[0])) { setChatError("Please choose a JPG, PNG, WebP, PDF or audio file."); return; }
     setChatBusy(true); setChatError("");
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
       let binary = "";
       for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
       const { data, error: requestError } = await db.functions.invoke("business-chat", {
-        body: { action: "attachment", conversation_id: chatConversationId, access_token: chatToken, file_name: file.name, content_type: file.type, file_base64: btoa(binary) }
+        body: { action: "attachment", conversation_id: chatConversationId, access_token: chatToken, file_name: file.name, content_type: file.type.split(";")[0], file_base64: btoa(binary) }
       });
       if (requestError) { let detail: any = null; try { detail = await requestError.context?.json?.(); } catch {} throw new Error(detail?.error || requestError.message || "Attachment could not be sent."); }
       if (data?.error) throw new Error(String(data.error));
