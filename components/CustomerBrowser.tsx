@@ -5,7 +5,8 @@ import { createClient } from "@/lib/supabase/client";
 import ShopLocationMap from "@/components/ShopLocationMap";
 
 type ChatBusiness = { id: string; name: string; profile_image_url: string | null };
-type ChatAttachment = { name: string; content_type: string; signedUrl?: string | null; size?: number };\ntype ChatMessage = { id: string; sender: "customer" | "owner" | "assistant"; content: string; created_at: string; attachments?: ChatAttachment[] };
+type ChatAttachment = { name: string; content_type: string; signedUrl?: string | null; size?: number };
+type ChatMessage = { id: string; sender: "customer" | "owner" | "assistant"; content: string; created_at: string; attachments?: ChatAttachment[] };
 
 type Shop = {
   business_id: string;
@@ -79,7 +80,14 @@ export default function CustomerBrowser({ launchSignal = 0 }: { launchSignal?: n
   const [chatToken, setChatToken] = useState("");
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chatBusy, setChatBusy] = useState(false);
-  const [chatError, setChatError] = useState("");\n  const [showChatTools, setShowChatTools] = useState(false);\n  const [showEmojiPicker, setShowEmojiPicker] = useState(false);\n  const [recordingVoice, setRecordingVoice] = useState(false);\n  const fileInputRef = useRef<HTMLInputElement>(null);\n  const cameraInputRef = useRef<HTMLInputElement>(null);\n  const recorderRef = useRef<MediaRecorder | null>(null);\n  const voiceChunksRef = useRef<Blob[]>([]);
+  const [chatError, setChatError] = useState("");
+  const [showChatTools, setShowChatTools] = useState(false);
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [recordingVoice, setRecordingVoice] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const voiceChunksRef = useRef<Blob[]>([]);
 
 
   async function lookupChatBusiness(event: React.FormEvent<HTMLFormElement>) {
