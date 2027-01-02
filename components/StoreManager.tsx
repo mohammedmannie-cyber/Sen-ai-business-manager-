@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 import ShopLocationMap from "@/components/ShopLocationMap";
 
-type Product = { id: string; name: string; description: string; price: number; currency_code: string; image_url: string | null; is_active: boolean };
+type Product = { id: string; name: string; description: string; price: number; currency_code: string; image_url: string | null; is_active: boolean; track_inventory: boolean; stock_quantity: number; low_stock_threshold: number };
 type Profile = { store_description: string | null; address: string | null; city: string | null; phone: string | null; currency_code: string; store_enabled: boolean; map_latitude: number | null; map_longitude: number | null };
 export default function StoreManager({ businessId, onClose }: { businessId: string; onClose?: () => void }) {
   const db = createClient();
@@ -13,7 +13,8 @@ export default function StoreManager({ businessId, onClose }: { businessId: stri
   const [editingProfile, setEditingProfile] = useState(true);
   const [shopName, setShopName] = useState("");
   const [products, setProducts] = useState<Product[]>([]);
-  const [draft, setDraft] = useState({ name: "", description: "", price: "", currency_code: "XOF", image_url: "", image_urls: [] as string[] });
+  const [draft, setDraft] = useState({ name: "", description: "", price: "", currency_code: "XOF", image_url: "", image_urls: [] as string[], track_inventory: false, stock_quantity: "0", low_stock_threshold: "5" });
+  const [stockEdits, setStockEdits] = useState<Record<string, { quantity: string; threshold: string }>>({});
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -24,12 +25,13 @@ export default function StoreManager({ businessId, onClose }: { businessId: stri
     setError("");
     const [p, prods, b] = await Promise.all([
       db.from("business_profiles").select("store_description,address,city,phone,currency_code,store_enabled,map_latitude,map_longitude").eq("business_id", businessId).maybeSingle(),
-      db.from("business_products").select("id,name,description,price,currency_code,image_url,is_active").eq("business_id", businessId).order("created_at", { ascending: false }),
+      db.from("business_products").select("id,name,description,price,currency_code,image_url,is_active,track_inventory,stock_quantity,low_stock_threshold").eq("business_id", businessId).order("created_at", { ascending: false }),
       db.from("businesses").select("name,profile_image_url,shop_verification_status").eq("id", businessId).single()
     ]);
     if (p.error || prods.error || b.error) { setError(p.error?.message || prods.error?.message || b.error?.message || "Could not load shop."); return; }
     if (p.data) { setProfile(p.data as Profile); setProfileSaved(true); setEditingProfile(false); }
     setProducts((prods.data || []) as Product[]);
+    setStockEdits(Object.fromEntries(((prods.data || []) as Product[]).map(item => [item.id, { quantity: String(item.stock_quantity ?? 0), threshold: String(item.low_stock_threshold ?? 5) }])));
     setPhoto(b.data?.profile_image_url || "");
     setShopName(b.data?.name || "");
     setVerificationStatus(b.data?.shop_verification_status || "pending_verification");
@@ -74,12 +76,36 @@ export default function StoreManager({ businessId, onClose }: { businessId: stri
     try {
       const price = Number(draft.price);
       if (!draft.name.trim() || !Number.isFinite(price) || price < 0) throw new Error("Enter a product name and a valid price.");
-      const { error: insertError } = await db.from("business_products").insert({ business_id: businessId, name: draft.name.trim(), description: draft.description.trim(), price, currency_code: draft.currency_code.toUpperCase(), image_url: draft.image_url.trim() || null, image_urls: draft.image_urls, is_active: true });
+      const stockQuantity = Number(draft.stock_quantity);
+      const lowStockThreshold = Number(draft.low_stock_threshold);
+      if (draft.track_inventory && (!Number.isInteger(stockQuantity) || stockQuantity < 0 || !Number.isInteger(lowStockThreshold) || lowStockThreshold < 0)) throw new Error("Stock quantity and low-stock alert must be whole numbers of zero or more.");
+      const { error: insertError } = await db.from("business_products").insert({ business_id: businessId, name: draft.name.trim(), description: draft.description.trim(), price, currency_code: draft.currency_code.toUpperCase(), image_url: draft.image_url.trim() || null, image_urls: draft.image_urls, is_active: true, track_inventory: draft.track_inventory, stock_quantity: draft.track_inventory ? stockQuantity : 0, low_stock_threshold: draft.track_inventory ? lowStockThreshold : 5 });
       if (insertError) throw insertError;
-      setDraft({ name: "", description: "", price: "", currency_code: profile.currency_code || "XOF", image_url: "", image_urls: [] });
+      setDraft({ name: "", description: "", price: "", currency_code: profile.currency_code || "XOF", image_url: "", image_urls: [], track_inventory: false, stock_quantity: "0", low_stock_threshold: "5" });
       await load(); setNotice("Product added to your shop.");
     } catch (e) { setError(e instanceof Error ? e.message : "Could not add product."); }
     finally { setBusy(false); }
+  }
+  async function saveStock(item: Product) {
+    const values = stockEdits[item.id] || { quantity: String(item.stock_quantity ?? 0), threshold: String(item.low_stock_threshold ?? 5) };
+    const quantity = Number(values.quantity);
+    const threshold = Number(values.threshold);
+    if (!Number.isInteger(quantity) || quantity < 0 || !Number.isInteger(threshold) || threshold < 0) {
+      setError("Stock quantity and low-stock alert must be whole numbers of zero or more.");
+      return;
+    }
+    setBusy(true); setError(""); setNotice("");
+    const { error: updateError } = await db.from("business_products").update({ track_inventory: true, stock_quantity: quantity, low_stock_threshold: threshold }).eq("id", item.id).eq("business_id", businessId);
+    if (updateError) setError(updateError.message);
+    else { await load(); setNotice("Stock quantity and low-stock alert saved."); }
+    setBusy(false);
+  }
+  async function setInventoryTracking(item: Product, enabled: boolean) {
+    setBusy(true); setError(""); setNotice("");
+    const { error: updateError } = await db.from("business_products").update({ track_inventory: enabled }).eq("id", item.id).eq("business_id", businessId);
+    if (updateError) setError(updateError.message);
+    else { await load(); setNotice(enabled ? "Stock tracking enabled. Enter the current quantity." : "Stock tracking disabled; the product remains available in your shop."); }
+    setBusy(false);
   }
   async function toggleProduct(item: Product) {
     const { error: updateError } = await db.from("business_products").update({ is_active: !item.is_active }).eq("id", item.id).eq("business_id", businessId);
@@ -113,14 +139,26 @@ export default function StoreManager({ businessId, onClose }: { businessId: stri
       <textarea maxLength={1000} placeholder="Product description" value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })}/>
       <label>Product price<input required type="number" min="0" step="0.01" placeholder="Enter this product’s price" value={draft.price} onChange={e => setDraft({ ...draft, price: e.target.value })}/></label>
       <label>Product currency<input required maxLength={3} minLength={3} placeholder="Currency (XOF)" value={draft.currency_code} onChange={e => setDraft({ ...draft, currency_code: e.target.value.toUpperCase() })}/></label>
+      <label style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" checked={draft.track_inventory} onChange={e => setDraft({ ...draft, track_inventory: e.target.checked })}/> Track stock for this product</label>
+      {draft.track_inventory && <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10 }}>
+        <label>Starting stock quantity<input type="number" min="0" step="1" required value={draft.stock_quantity} onChange={e => setDraft({ ...draft, stock_quantity: e.target.value })}/></label>
+        <label>Low-stock alert at<input type="number" min="0" step="1" required value={draft.low_stock_threshold} onChange={e => setDraft({ ...draft, low_stock_threshold: e.target.value })}/></label>
+      </div>}
       <label>Upload product photos (up to 10 · each max 5 MB)<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={e => { void uploadProductPhotos(e.target.files); e.currentTarget.value = ""; }}/></label>{draft.image_urls.map((url,index) => <img key={url} src={url} alt={`Product photo ${index+1}`} style={{ width: 90, height: 90, objectFit: "cover", borderRadius: 12, marginRight: 6 }}/>) }
       <button className="sen-primary" disabled={busy}>{busy ? "Saving…" : "Add product"}</button>
     </form>
     <hr/><h3>Your products ({products.length})</h3>
     {products.length === 0 ? <p>No products added yet. Add your first product above.</p> : products.map(item => <div key={item.id} className="sen-row" style={{ gap: 10, alignItems: "center" }}>
       {item.image_url && <img src={item.image_url} alt="" style={{ width: 54, height: 54, objectFit: "cover", borderRadius: 8 }}/>}
-      <div style={{ flex: 1, minWidth: 0 }}><b>{item.name}</b><small style={{ display: "block" }}>{item.price} {item.currency_code} · {item.is_active ? "Available" : "Hidden"}</small><small>{item.description}</small></div>
-      <button type="button" onClick={() => void toggleProduct(item)}>{item.is_active ? "Hide" : "Show"}</button><button type="button" onClick={() => void removeProduct(item)}>Delete</button>
+      <div style={{ flex: 1, minWidth: 0 }}><b>{item.name}</b><small style={{ display: "block" }}>{item.price} {item.currency_code} · {item.is_active ? "Available" : "Hidden"}</small><small>{item.description}</small>
+        {item.track_inventory ? <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(120px,1fr))", gap: 8, marginTop: 8 }}>
+          <label style={{ fontSize: 12 }}>Stock quantity<input aria-label={`Stock quantity for ${item.name}`} type="number" min="0" step="1" value={stockEdits[item.id]?.quantity ?? String(item.stock_quantity)} onChange={e => setStockEdits(current => ({ ...current, [item.id]: { quantity: e.target.value, threshold: current[item.id]?.threshold ?? String(item.low_stock_threshold) } }))}/></label>
+          <label style={{ fontSize: 12 }}>Low-stock alert<input aria-label={`Low-stock alert for ${item.name}`} type="number" min="0" step="1" value={stockEdits[item.id]?.threshold ?? String(item.low_stock_threshold)} onChange={e => setStockEdits(current => ({ ...current, [item.id]: { quantity: current[item.id]?.quantity ?? String(item.stock_quantity), threshold: e.target.value } }))}/></label>
+          <button type="button" disabled={busy} onClick={() => void saveStock(item)}>Save stock</button>
+        </div> : <button type="button" style={{ marginTop: 8 }} disabled={busy} onClick={() => void setInventoryTracking(item, true)}>Enable stock tracking</button>}
+        {item.track_inventory && <small style={{ display: "block", marginTop: 4, color: item.stock_quantity <= item.low_stock_threshold ? "#b45309" : "#166534" }}>{item.stock_quantity === 0 ? "Out of stock" : item.stock_quantity <= item.low_stock_threshold ? "Low stock" : "In stock"} · {item.stock_quantity} units</small>}
+      </div>
+      <button type="button" onClick={() => void toggleProduct(item)}>{item.is_active ? "Hide" : "Show"}</button>{item.track_inventory && <button type="button" disabled={busy} onClick={() => void setInventoryTracking(item, false)}>Stop tracking</button>}<button type="button" onClick={() => void removeProduct(item)}>Delete</button>
     </div>)}
     </> : <p>Save your shop profile first to unlock adding products.</p>}
     {notice && <p className="sen-message" role="status">{notice}</p>}{error && <p className="sen-error" role="alert">{error}</p>}
