@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import ShopLocationMap from "@/components/ShopLocationMap";
 
 type ChatBusiness = { id: string; name: string; profile_image_url: string | null };
-type ChatMessage = { id: string; sender: "customer" | "owner" | "assistant"; content: string; created_at: string };
+type ChatAttachment = { name: string; content_type: string; signedUrl?: string | null; size?: number };\ntype ChatMessage = { id: string; sender: "customer" | "owner" | "assistant"; content: string; created_at: string; attachments?: ChatAttachment[] };
 
 type Shop = {
   business_id: string;
@@ -79,7 +79,7 @@ export default function CustomerBrowser({ launchSignal = 0 }: { launchSignal?: n
   const [chatToken, setChatToken] = useState("");
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chatBusy, setChatBusy] = useState(false);
-  const [chatError, setChatError] = useState("");
+  const [chatError, setChatError] = useState("");\n  const [showChatTools, setShowChatTools] = useState(false);\n  const [showEmojiPicker, setShowEmojiPicker] = useState(false);\n  const [recordingVoice, setRecordingVoice] = useState(false);\n  const fileInputRef = useRef<HTMLInputElement>(null);\n  const cameraInputRef = useRef<HTMLInputElement>(null);\n  const recorderRef = useRef<MediaRecorder | null>(null);\n  const voiceChunksRef = useRef<Blob[]>([]);
 
 
   async function lookupChatBusiness(event: React.FormEvent<HTMLFormElement>) {
@@ -121,6 +121,48 @@ export default function CustomerBrowser({ launchSignal = 0 }: { launchSignal?: n
     } catch (err) {
       setChatError(err instanceof Error ? err.message : "Could not start the chat.");
     } finally { setChatBusy(false); }
+  }
+
+  async function uploadChatFile(file: File) {
+    if (!chatConversationId || !chatToken) return;
+    if (file.size > 8 * 1024 * 1024) { setChatError("Files must be smaller than 8 MB."); return; }
+    const allowed = ["image/jpeg","image/png","image/webp","application/pdf","audio/webm","audio/mp4","audio/mpeg","audio/wav","audio/ogg"];
+    if (!allowed.includes(file.type)) { setChatError("Please choose a JPG, PNG, WebP, PDF or audio file."); return; }
+    setChatBusy(true); setChatError("");
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      let binary = "";
+      for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+      const { data, error: requestError } = await db.functions.invoke("business-chat", {
+        body: { action: "attachment", conversation_id: chatConversationId, access_token: chatToken, file_name: file.name, content_type: file.type, file_base64: btoa(binary) }
+      });
+      if (requestError) { let detail: any = null; try { detail = await requestError.context?.json?.(); } catch {} throw new Error(detail?.error || requestError.message || "Attachment could not be sent."); }
+      if (data?.error) throw new Error(String(data.error));
+      if (data?.message) setChatMessages(current => [...current, data.message as ChatMessage]);
+      await refreshAccountChat();
+    } catch (err) { setChatError(err instanceof Error ? err.message : "Attachment could not be sent."); }
+    finally { setChatBusy(false); }
+  }
+
+  async function startVoiceRecording() {
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") { setChatError("Voice recording is not supported in this browser."); return; }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mime = ["audio/webm;codecs=opus","audio/mp4","audio/webm"].find(type => MediaRecorder.isTypeSupported(type));
+      const recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+      voiceChunksRef.current = [];
+      recorder.ondataavailable = event => { if (event.data.size) voiceChunksRef.current.push(event.data); };
+      recorder.onstop = () => {
+        const blob = new Blob(voiceChunksRef.current, { type: recorder.mimeType || "audio/webm" });
+        stream.getTracks().forEach(track => track.stop());
+        if (blob.size) void uploadChatFile(new File([blob], "voice-message." + (blob.type.includes("mp4") ? "m4a" : "webm"), { type: blob.type }));
+      };
+      recorderRef.current = recorder; recorder.start(); setRecordingVoice(true); setChatError("");
+    } catch { setChatError("Allow microphone access to record a voice message."); }
+  }
+  function stopVoiceRecording() {
+    if (recorderRef.current && recorderRef.current.state !== "inactive") recorderRef.current.stop();
+    recorderRef.current = null; setRecordingVoice(false);
   }
 
   async function refreshAccountChat() {
@@ -263,7 +305,7 @@ export default function CustomerBrowser({ launchSignal = 0 }: { launchSignal?: n
             </div>
             <div style={{display:"flex",gap:8,marginBottom:14}}>
               <button type="button" onClick={()=>{setChatMode(false);setChatError("");}} style={{flex:1,border:chatMode?"1px solid #dbe2ef":"1px solid #1457e8",borderRadius:10,padding:10,background:chatMode?"#fff":"#eaf1ff",color:"#1457e8",fontWeight:700}}>🛍️ Browse shops</button>
-              <button type="button" onClick={()=>{setChatMode(true);setChatError("");}} style={{flex:1,border:chatMode?"1px solid #1457e8":"1px solid #dbe2ef",borderRadius:10,padding:10,background:chatMode?"#eaf1ff":"#fff",color:"#1457e8",fontWeight:700}}>💬 Chat by code</button>
+              <button type="button" onClick={()=>{setChatMode(true);setChatError("");}} style={{flex:1,border:chatMode?"1px solid #1457e8":"1px solid #dbe2ef",borderRadius:10,padding:10,background:chatMode?"#eaf1ff":"#fff",color:"#1457e8",fontWeight:700}}>💬 Chat by phone</button>
             </div>
             {chatMode ? (
               <section>
@@ -295,12 +337,21 @@ export default function CustomerBrowser({ launchSignal = 0 }: { launchSignal?: n
                       <div><b>{chatBusiness.name}</b><small style={{display:"block",color:"#16803c"}}>Private chat</small></div>
                     </div>
                     <div style={{height:300,overflowY:"auto",padding:12,margin:"12px 0",borderRadius:12,background:"#efeae2",display:"flex",flexDirection:"column",gap:8}}>
-                      {chatMessages.map(item=><div key={item.id} style={{alignSelf:item.sender==="customer"?"flex-end":"flex-start",maxWidth:"88%",padding:"9px 12px",borderRadius:item.sender==="customer"?"13px 13px 4px 13px":"13px 13px 13px 4px",background:item.sender==="customer"?"#d9fdd3":"#fff",color:"#172033",whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{item.content}<small style={{display:"block",opacity:.55,fontSize:10,marginTop:5}}>{new Date(item.created_at).toLocaleString()}</small></div>)}
+                      {chatMessages.map(item=><div key={item.id} style={{alignSelf:item.sender==="customer"?"flex-end":"flex-start",maxWidth:"88%",padding:"9px 12px",borderRadius:item.sender==="customer"?"13px 13px 4px 13px":"13px 13px 13px 4px",background:item.sender==="customer"?"#d9fdd3":"#fff",color:"#172033",whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{item.content}{(item.attachments||[]).map((attachment,index)=>attachment.signedUrl?<div key={index} style={{marginTop:6}}>{attachment.content_type.startsWith("image/")?<a href={attachment.signedUrl} target="_blank" rel="noreferrer"><img src={attachment.signedUrl} alt={attachment.name} style={{maxWidth:"100%",maxHeight:220,borderRadius:9}}/></a>:attachment.content_type.startsWith("audio/")?<audio controls src={attachment.signedUrl} style={{maxWidth:"100%"}}/>:<a href={attachment.signedUrl} target="_blank" rel="noreferrer">📎 {attachment.name}</a>}</div>:null)}<small style={{display:"block",opacity:.55,fontSize:10,marginTop:5}}>{new Date(item.created_at).toLocaleString()}</small></div>)}}
                     </div>
-                    <form onSubmit={sendAccountChatMessage} style={{display:"flex",gap:8,alignItems:"end"}}>
-                      <textarea value={chatFirstMessage} onChange={e=>setChatFirstMessage(e.target.value)} placeholder="Type a message…" aria-label="Chat message" maxLength={4000} rows={2} style={{flex:1,minWidth:0,border:"1px solid #cfd8e6",borderRadius:11,padding:10,resize:"vertical"}}/>
-                      <button type="submit" disabled={chatBusy||!chatFirstMessage.trim()} style={{border:0,borderRadius:11,background:"#1457e8",color:"#fff",padding:"12px 15px",fontWeight:700}}>Send</button>
-                    </form>
+                    <div style={{position:"relative",display:"flex",alignItems:"center",gap:7,padding:"7px 9px",border:"1px solid #dbe2ef",borderRadius:28,background:"#fff"}}>
+                      <button type="button" onClick={()=>setShowChatTools(value=>!value)} aria-label="Add attachment" style={{border:0,background:"transparent",fontSize:28,color:"#172033",padding:"4px 7px"}}>＋</button>
+                      <textarea value={chatFirstMessage} onChange={e=>setChatFirstMessage(e.target.value)} placeholder="Message" aria-label="Chat message" maxLength={4000} rows={1} style={{flex:1,minWidth:0,border:0,outline:"none",padding:"10px 2px",resize:"none",fontSize:16}}/>
+                      <button type="button" onClick={()=>setShowEmojiPicker(value=>!value)} aria-label="Choose emoji" style={{border:0,background:"transparent",fontSize:23,padding:5}}>☺</button>
+                      <button type="button" onClick={()=>cameraInputRef.current?.click()} aria-label="Take or choose photo" style={{border:0,background:"transparent",fontSize:23,padding:5}}>📷</button>
+                      {chatFirstMessage.trim()?<button type="button" onClick={e=>{const form=e.currentTarget.parentElement?.nextElementSibling as HTMLFormElement|null;form?.requestSubmit();}} disabled={chatBusy} style={{border:0,borderRadius:22,background:"#1457e8",color:"#fff",padding:"10px 14px",fontWeight:700}}>Send</button>:<button type="button" onClick={()=>recordingVoice?stopVoiceRecording():void startVoiceRecording()} aria-label={recordingVoice?"Stop and send voice message":"Record voice message"} style={{border:0,borderRadius:50,background:recordingVoice?"#b42318":"#111827",color:"#fff",width:44,height:44,fontSize:21}}>{recordingVoice?"■":"🎙"}</button>}
+                    </div>
+                    <form onSubmit={sendAccountChatMessage} style={{display:"none"}}/>
+                    <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" style={{display:"none"}} onChange={e=>{const file=e.target.files?.[0];if(file)void uploadChatFile(file);e.currentTarget.value="";}}/>
+                    <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" style={{display:"none"}} onChange={e=>{const file=e.target.files?.[0];if(file)void uploadChatFile(file);e.currentTarget.value="";}}/>
+                    {showChatTools&&<div style={{display:"flex",gap:12,flexWrap:"wrap",padding:"10px 4px"}}><button type="button" onClick={()=>fileInputRef.current?.click()} style={{border:0,background:"transparent",color:"#1457e8"}}>📎 Document / photo</button><button type="button" onClick={()=>cameraInputRef.current?.click()} style={{border:0,background:"transparent",color:"#1457e8"}}>📷 Camera</button></div>}
+                    {showEmojiPicker&&<div style={{display:"flex",gap:8,flexWrap:"wrap",padding:8}}>{["😀","😂","🥰","😍","👍","🙏","❤️","🎉","🔥","😢","👏","😊"].map(emoji=><button key={emoji} type="button" onClick={()=>{setChatFirstMessage(value=>value+emoji);setShowEmojiPicker(false);}} style={{border:0,background:"#f1f5f9",borderRadius:8,padding:7,fontSize:20}}>{emoji}</button>)}</div>}
+                    {recordingVoice&&<small style={{color:"#b42318",display:"block",padding:"4px 8px"}}>Recording… tap stop to send.</small>}
                   </>
                 )}
                 {chatError && <p role="alert" style={{color:"#b42318",fontSize:13}}>{chatError}</p>}
