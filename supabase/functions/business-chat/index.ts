@@ -30,6 +30,16 @@ async function sha256(value: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
+function normalizePhone(value: unknown): string {
+  let digits = String(value ?? "").trim().replace(/[\s().-]/g, "");
+  if (digits.startsWith("00")) digits = "+" + digits.slice(2);
+  if (/^\d{9}$/.test(digits)) digits = "+221" + digits;
+  else if (/^221\d{9}$/.test(digits)) digits = "+" + digits;
+  if (!/^\+[1-9]\d{7,14}$/.test(digits)) {
+    throw new Error("Enter a valid phone number with its country code, for example +221 77 123 4567.");
+  }
+  return digits;
+}
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -42,36 +52,44 @@ Deno.serve(async (req: Request) => {
     const body = await req.json().catch(() => ({}));
     const action = String(body?.action ?? "");
 
-    if (action === "lookup") {
-      const code = String(body?.account_code ?? "").trim().toUpperCase();
-      if (!/^[A-F0-9]{10}$/.test(code)) return response({ error: "Enter a valid 10-character business account code." }, 400);
-      const { data, error } = await admin.from("businesses")
-        .select("id,name,profile_image_url,account_code")
-        .eq("account_code", code).maybeSingle();
-      if (error) throw error;
-      if (!data) return response({ error: "No business was found for that account code. Check the code and try again." }, 404);
-      return response({ business: { name: data.name, profile_image_url: data.profile_image_url, account_code: data.account_code } });
-    }
+    if (action === "lookup" || action === "start") {
+      const phone = normalizePhone(body?.phone_number);
+      const { data: matches, error: lookupError } = await admin.rpc("find_business_by_verified_phone", {
+        phone_input: phone,
+      });
+      if (lookupError) throw lookupError;
+      const business = Array.isArray(matches) ? matches[0] : null;
+      if (!business) {
+        return response({ error: "No SEN AI business was found for that verified phone number. Check the number and country code." }, 404);
+      }
 
-    if (action === "start") {
-      const code = String(body?.account_code ?? "").trim().toUpperCase();
+      if (action === "lookup") {
+        return response({
+          business: {
+            id: business.business_id,
+            name: business.business_name,
+            profile_image_url: business.profile_image_url,
+          },
+        });
+      }
+
       const customerName = String(body?.customer_name ?? "").trim().slice(0, 100);
       const message = String(body?.message ?? "").trim().slice(0, 4000);
-      if (!/^[A-F0-9]{10}$/.test(code) || customerName.length < 2 || !message) {
+      if (customerName.length < 2 || !message) {
         return response({ error: "Enter your name and a message to start the chat." }, 400);
       }
-      const { data: business, error: businessError } = await admin.from("businesses")
+
+      const { data: businessOwner, error: ownerError } = await admin.from("businesses")
         .select("id,owner_id,name,profile_image_url")
-        .eq("account_code", code).maybeSingle();
-      if (businessError) throw businessError;
-      if (!business) return response({ error: "Business account code not found." }, 404);
+        .eq("id", business.business_id).single();
+      if (ownerError) throw ownerError;
 
       const token = randomToken();
       const tokenHash = await sha256(token);
       const now = new Date().toISOString();
       const { data: conversation, error: conversationError } = await admin.from("business_conversations").insert({
-        business_id: business.id,
-        owner_id: business.owner_id,
+        business_id: businessOwner.id,
+        owner_id: businessOwner.owner_id,
         channel: "website",
         customer_name: customerName,
         status: "open",
@@ -84,7 +102,7 @@ Deno.serve(async (req: Request) => {
 
       const { data: firstMessage, error: messageError } = await admin.from("business_messages").insert({
         conversation_id: conversation.id,
-        owner_id: business.owner_id,
+        owner_id: businessOwner.owner_id,
         sender: "customer",
         content: message,
       }).select("id,sender,content,created_at,attachments,is_important").single();
@@ -95,7 +113,7 @@ Deno.serve(async (req: Request) => {
       return response({
         conversation_id: conversation.id,
         access_token: token,
-        business: { name: business.name, profile_image_url: business.profile_image_url },
+        business: { name: businessOwner.name, profile_image_url: businessOwner.profile_image_url },
         messages: [firstMessage],
       }, 201);
     }
@@ -104,14 +122,14 @@ Deno.serve(async (req: Request) => {
       const conversationId = String(body?.conversation_id ?? "");
       const token = String(body?.access_token ?? "");
       if (!/^[0-9a-f-]{36}$/i.test(conversationId) || !/^[0-9a-f]{64}$/i.test(token)) {
-        return response({ error: "This chat link is invalid. Start a new chat with the business code." }, 400);
+        return response({ error: "This chat link is invalid. Start a new chat using the business phone number." }, 400);
       }
       const tokenHash = await sha256(token);
       const { data: conversation, error: conversationError } = await admin.from("business_conversations")
         .select("id,owner_id,business_id,status,channel")
         .eq("id", conversationId).eq("customer_token_hash", tokenHash).eq("channel", "website").maybeSingle();
       if (conversationError) throw conversationError;
-      if (!conversation) return response({ error: "This chat could not be found. Start a new chat with the business code." }, 404);
+      if (!conversation) return response({ error: "This chat could not be found. Start a new chat using the business phone number." }, 404);
       if (conversation.status !== "open") return response({ error: "This conversation is closed by the business." }, 409);
 
       if (action === "messages") {
