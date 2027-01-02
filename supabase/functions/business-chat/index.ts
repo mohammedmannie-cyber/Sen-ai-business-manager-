@@ -118,7 +118,7 @@ Deno.serve(async (req: Request) => {
       }, 201);
     }
 
-    if (action === "messages" || action === "reply") {
+    if (action === "messages" || action === "reply" || action === "attachment") {
       const conversationId = String(body?.conversation_id ?? "");
       const token = String(body?.access_token ?? "");
       if (!/^[0-9a-f-]{36}$/i.test(conversationId) || !/^[0-9a-f]{64}$/i.test(token)) {
@@ -137,7 +137,48 @@ Deno.serve(async (req: Request) => {
           .select("id,sender,content,created_at,attachments,is_important")
           .eq("conversation_id", conversationId).order("created_at", { ascending: true }).limit(200);
         if (error) throw error;
-        return response({ messages: data ?? [] });
+        const messages = [];
+        for (const item of data ?? []) {
+          const attachments = [];
+          for (const attachment of (Array.isArray(item.attachments) ? item.attachments : [])) {
+            if (!attachment?.path) { attachments.push(attachment); continue; }
+            const { data: signed } = await admin.storage.from("business-chat-private").createSignedUrl(String(attachment.path), 3600);
+            attachments.push({ ...attachment, signedUrl: signed?.signedUrl ?? null });
+          }
+          messages.push({ ...item, attachments });
+        }
+        return response({ messages });
+      }
+
+      if (action === "attachment") {
+        const fileName = String(body?.file_name ?? "attachment").replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 120);
+        const contentType = String(body?.content_type ?? "").toLowerCase();
+        const base64 = String(body?.file_base64 ?? "");
+        const allowed = new Set(["image/jpeg","image/png","image/webp","application/pdf","audio/webm","audio/mp4","audio/mpeg","audio/wav","audio/ogg"]);
+        if (!allowed.has(contentType) || !base64 || base64.length > 11200000) {
+          return response({ error: "Choose a supported image, PDF or audio file smaller than 8 MB." }, 400);
+        }
+        const raw = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+        if (!raw.length || raw.length > 8 * 1024 * 1024) return response({ error: "Files must be smaller than 8 MB." }, 413);
+        const path = conversationId + "/" + crypto.randomUUID() + "-" + fileName;
+        const { error: uploadError } = await admin.storage.from("business-chat-private").upload(path, raw, { contentType, upsert: false });
+        if (uploadError) throw uploadError;
+        const now = new Date().toISOString();
+        const { data: saved, error: saveError } = await admin.from("business_messages").insert({
+          conversation_id: conversationId, owner_id: conversation.owner_id, sender: "customer", content: "",
+          attachments: [{ path, name: fileName, content_type: contentType, size: raw.length }],
+        }).select("id,sender,content,created_at,attachments,is_important").single();
+        if (saveError) {
+          await admin.storage.from("business-chat-private").remove([path]);
+          throw saveError;
+        }
+        const { data: signed } = await admin.storage.from("business-chat-private").createSignedUrl(path, 3600);
+        const preview = contentType.startsWith("image/") ? "📷 Photo" : contentType.startsWith("audio/") ? "🎤 Voice message" : "📎 Attachment";
+        const { error: updateError } = await admin.from("business_conversations").update({
+          last_message: preview, last_message_at: now, updated_at: now,
+        }).eq("id", conversationId);
+        if (updateError) throw updateError;
+        return response({ message: { ...saved, attachments: [{ path, name: fileName, content_type: contentType, size: raw.length, signedUrl: signed?.signedUrl ?? null }] } }, 201);
       }
 
       const message = String(body?.message ?? "").trim().slice(0, 4000);
@@ -150,10 +191,7 @@ Deno.serve(async (req: Request) => {
       }
       const now = new Date().toISOString();
       const { data: saved, error: saveError } = await admin.from("business_messages").insert({
-        conversation_id: conversationId,
-        owner_id: conversation.owner_id,
-        sender: "customer",
-        content: message,
+        conversation_id: conversationId, owner_id: conversation.owner_id, sender: "customer", content: message,
       }).select("id,sender,content,created_at,attachments,is_important").single();
       if (saveError) throw saveError;
       const { error: updateError } = await admin.from("business_conversations").update({
