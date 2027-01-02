@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import ShopLocationMap from "@/components/ShopLocationMap";
 
-type ChatBusiness = { name: string; profile_image_url: string | null; account_code?: string };
+type ChatBusiness = { id: string; name: string; profile_image_url: string | null };
 type ChatMessage = { id: string; sender: "customer" | "owner" | "assistant"; content: string; created_at: string };
 
 type Shop = {
@@ -71,7 +71,7 @@ export default function CustomerBrowser({ launchSignal = 0 }: { launchSignal?: n
   const [orderBusy, setOrderBusy] = useState(false);
   const [orderMessage, setOrderMessage] = useState("");
   const [chatMode, setChatMode] = useState(false);
-  const [chatCode, setChatCode] = useState("");
+  const [chatPhone, setChatPhone] = useState("");
   const [chatBusiness, setChatBusiness] = useState<ChatBusiness | null>(null);
   const [chatName, setChatName] = useState("");
   const [chatFirstMessage, setChatFirstMessage] = useState("");
@@ -87,7 +87,7 @@ export default function CustomerBrowser({ launchSignal = 0 }: { launchSignal?: n
     setChatBusy(true); setChatError("");
     try {
       const { data, error: requestError } = await db.functions.invoke("business-chat", {
-        body: { action: "lookup", account_code: chatCode.trim().toUpperCase() }
+        body: { action: "lookup", phone_number: chatPhone.trim() }
       });
       if (requestError) {
         let detail: any = null; try { detail = await requestError.context?.json?.(); } catch {}
@@ -107,7 +107,7 @@ export default function CustomerBrowser({ launchSignal = 0 }: { launchSignal?: n
     setChatBusy(true); setChatError("");
     try {
       const { data, error: requestError } = await db.functions.invoke("business-chat", {
-        body: { action: "start", account_code: chatCode.trim().toUpperCase(), customer_name: chatName.trim(), message: chatFirstMessage.trim() }
+        body: { action: "start", phone_number: chatPhone.trim(), customer_name: chatName.trim(), message: chatFirstMessage.trim() }
       });
       if (requestError) {
         let detail: any = null; try { detail = await requestError.context?.json?.(); } catch {}
@@ -258,7 +258,7 @@ export default function CustomerBrowser({ launchSignal = 0 }: { launchSignal?: n
         <div role="dialog" aria-modal="true" aria-label="Customer shop browser" style={{ position: "fixed", inset: 0, zIndex: 1300, background: "rgba(10,18,40,.42)", display: "flex", justifyContent: "flex-end", alignItems: "flex-end", padding: 14 }}>
           <section style={{ width: "min(440px, 100%)", maxHeight: "min(82vh, 760px)", overflow: "auto", background: "#fff", color: "#101828", borderRadius: 20, boxShadow: "0 18px 60px rgba(0,0,0,.24)", padding: 18 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 14 }}>
-              <div><small style={{ color: "#526079", fontWeight: 700, letterSpacing: ".06em" }}>CUSTOMER BROWSER</small><h2 style={{ margin: "4px 0 0", fontSize: 22 }}>{chatMode ? (chatBusiness?.name || "Chat by account code") : selected ? selected.business_name : "Find a shop"}</h2></div>
+              <div><small style={{ color: "#526079", fontWeight: 700, letterSpacing: ".06em" }}>CUSTOMER BROWSER</small><h2 style={{ margin: "4px 0 0", fontSize: 22 }}>{chatMode ? (chatBusiness?.name || "Chat by phone number") : selected ? selected.business_name : "Find a shop"}</h2></div>
               <button type="button" onClick={close} aria-label="Close shop browser" style={{ border: "1px solid #dbe2ef", background: "#f8fafc", borderRadius: 10, padding: "8px 12px", cursor: "pointer" }}>✕</button>
             </div>
             <div style={{display:"flex",gap:8,marginBottom:14}}>
@@ -269,15 +269,15 @@ export default function CustomerBrowser({ launchSignal = 0 }: { launchSignal?: n
               <section>
                 {!chatBusiness ? (
                   <>
-                    <p style={{color:"#526079",marginTop:0}}>Enter the business account code to open a private chat.</p>
+                    <p style={{color:"#526079",marginTop:0}}>Enter the phone number registered with SEN AI to find the business and open a private chat.</p>
                     <form onSubmit={lookupChatBusiness} style={{display:"grid",gap:10}}>
-                      <input value={chatCode} onChange={e=>setChatCode(e.target.value.toUpperCase().replace(/[^A-F0-9]/g,"").slice(0,10))} placeholder="10-character account code" aria-label="Business account code" maxLength={10} autoCapitalize="characters" required style={{border:"1px solid #cfd8e6",borderRadius:11,padding:"13px",fontSize:18,letterSpacing:3,textTransform:"uppercase"}}/>
-                      <button type="submit" disabled={chatBusy||chatCode.length!==10} style={{border:0,borderRadius:11,background:"#1457e8",color:"#fff",padding:12,fontWeight:700}}>{chatBusy?"Checking…":"Find business"}</button>
+                      <input value={chatPhone} onChange={e=>setChatPhone(e.target.value)} placeholder="+221 77 123 4567" aria-label="Registered phone number" type="tel" autoComplete="tel" inputMode="tel" required style={{border:"1px solid #cfd8e6",borderRadius:11,padding:"13px",fontSize:18}}/>
+                      <button type="submit" disabled={chatBusy||chatPhone.trim().replace(/[\\s().-]/g,"").length<8} style={{border:0,borderRadius:11,background:"#1457e8",color:"#fff",padding:12,fontWeight:700}}>{chatBusy?"Checking…":"Find business"}</button>
                     </form>
                   </>
                 ) : !chatConversationId ? (
                   <>
-                    <button type="button" onClick={()=>setChatBusiness(null)} style={{border:0,background:"transparent",color:"#1457e8",padding:"4px 0 12px"}}>← Change account code</button>
+                    <button type="button" onClick={()=>setChatBusiness(null)} style={{border:0,background:"transparent",color:"#1457e8",padding:"4px 0 12px"}}>← Change phone number</button>
                     <div style={{display:"flex",alignItems:"center",gap:12,padding:12,border:"1px solid #e5eaf2",borderRadius:13,marginBottom:14}}>
                       {chatBusiness.profile_image_url?<img src={chatBusiness.profile_image_url} alt="" style={{width:48,height:48,borderRadius:12,objectFit:"cover"}}/>:<span style={{width:48,height:48,borderRadius:12,background:"#eef4ff",display:"grid",placeItems:"center",fontSize:22}}>🏪</span>}
                       <div><b>{chatBusiness.name}</b><small style={{display:"block",color:"#667085"}}>Business account</small></div>
