@@ -272,7 +272,7 @@ export default function CustomerBrowser({ launchSignal = 0 }: { launchSignal?: n
                     <p style={{color:"#526079",marginTop:0}}>Enter the phone number registered with SEN AI to find the business and open a private chat.</p>
                     <form onSubmit={lookupChatBusiness} style={{display:"grid",gap:10}}>
                       <input value={chatPhone} onChange={e=>setChatPhone(e.target.value)} placeholder="+221 77 123 4567" aria-label="Registered phone number" type="tel" autoComplete="tel" inputMode="tel" required style={{border:"1px solid #cfd8e6",borderRadius:11,padding:"13px",fontSize:18}}/>
-                      <button type="submit" disabled={chatBusy||chatPhone.trim().replace(/[\\s().-]/g,"").length<8} style={{border:0,borderRadius:11,background:"#1457e8",color:"#fff",padding:12,fontWeight:700}}>{chatBusy?"Checking…":"Find business"}</button>
+                      <button type="submit" disabled={chatBusy||chatPhone.trim().replace(/[\s().-]/g,"").length<8} style={{border:0,borderRadius:11,background:"#1457e8",color:"#fff",padding:12,fontWeight:700}}>{chatBusy?"Checking…":"Find business"}</button>
                     </form>
                   </>
                 ) : !chatConversationId ? (
