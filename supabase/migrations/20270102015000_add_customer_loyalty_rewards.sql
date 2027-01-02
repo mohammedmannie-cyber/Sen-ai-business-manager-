@@ -43,6 +43,7 @@ alter table public.business_loyalty_rewards enable row level security;
 alter table public.customer_loyalty_accounts enable row level security;
 alter table public.customer_loyalty_transactions enable row level security;
 create policy "Business owners manage loyalty settings" on public.business_loyalty_settings for all to authenticated using (exists(select 1 from public.businesses b where b.id=business_id and b.owner_id=(select auth.uid()))) with check (exists(select 1 from public.businesses b where b.id=business_id and b.owner_id=(select auth.uid())));
+create policy "Customers read enabled loyalty settings" on public.business_loyalty_settings for select to authenticated using (enabled);
 create policy "Customers read active loyalty rewards" on public.business_loyalty_rewards for select to authenticated using (active or exists(select 1 from public.businesses b where b.id=business_id and b.owner_id=(select auth.uid())));
 create policy "Business owners manage loyalty rewards" on public.business_loyalty_rewards for all to authenticated using (exists(select 1 from public.businesses b where b.id=business_id and b.owner_id=(select auth.uid()))) with check (exists(select 1 from public.businesses b where b.id=business_id and b.owner_id=(select auth.uid())));
 create policy "Customers read own loyalty account" on public.customer_loyalty_accounts for select to authenticated using (customer_user_id=(select auth.uid()));
