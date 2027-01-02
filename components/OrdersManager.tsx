@@ -30,6 +30,20 @@ export default function OrdersManager({businessId}:{businessId:string}) {
     if(error)setError(error.message);else {setNotice("Order approved and marked confirmed.");await load();}
     setBusy(null);
   }
+  async function advanceOrder(order:Order,nextStatus:"preparing"|"ready"|"completed"){
+    setBusy(order.id);setNotice("");setError("");
+    const {data,error}=await db.from("business_orders").update({status:nextStatus,updated_at:new Date().toISOString()}).eq("id",order.id).eq("business_id",businessId).eq("status",order.status).select("id").maybeSingle();
+    if(error){setError(error.message);setBusy(null);return;}
+    if(!data){setError("This order changed elsewhere. Refresh the order list and try again.");setBusy(null);await load();return;}
+    if(nextStatus==="completed"){
+      if(trackingId===order.id)stopBrowserWatch();
+      const {error:locationError}=await db.from("order_delivery_locations").update({sharing:false,updated_at:new Date().toISOString()}).eq("order_id",order.id).eq("business_id",businessId);
+      setNotice(locationError?"Order completed and loyalty points processed. Please check delivery tracking sharing separately.":"Delivery confirmed. Order completed and eligible loyalty points have been awarded.");
+    } else {
+      setNotice(nextStatus==="preparing"?"Order status updated to Preparing.":"Order is Ready for delivery. Live driver tracking remains available.");
+    }
+    await load();setBusy(null);
+  }
   async function publishLocation(order:Order,position:GeolocationPosition){
     const {error}=await db.from("order_delivery_locations").upsert({
       order_id:order.id,business_id:businessId,owner_id:order.owner_id,
@@ -80,7 +94,7 @@ export default function OrdersManager({businessId}:{businessId:string}) {
     setBusy(null);
   }
   return <section style={{display:"grid",gap:14}}>
-    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap"}}><p>Orders from Browse shops appear here as Pending. Review the details, approve each order and share delivery location when it is on the way.</p><button type="button" onClick={()=>void load()}>Refresh orders</button></div>
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap"}}><p>Review and approve orders, prepare them, share live delivery location, then confirm delivery when the customer has received the order.</p><button type="button" onClick={()=>void load()}>Refresh orders</button></div>
     {error&&<p role="alert" style={{color:"#b91c1c"}}>{error}</p>}{notice&&<p role="status">{notice}</p>}
     {!orders.length&&!error&&<p>No orders yet. Customer orders will show here when submitted.</p>}
     {orders.map(order=><article key={order.id} style={{border:"1px solid #dbe2f0",borderRadius:14,padding:14,display:"grid",gap:10}}>
@@ -91,10 +105,14 @@ export default function OrdersManager({businessId}:{businessId:string}) {
       <strong>Total: {Number(order.total_amount).toLocaleString()} {order.currency_code}</strong>
       <small>{new Date(order.created_at).toLocaleString()} · Source: {order.source}</small>
       {order.status==="pending"&&<button type="button" disabled={busy===order.id} onClick={()=>void approve(order)}>{busy===order.id?"Approving…":"Approve order"}</button>}
+      {order.status==="confirmed"&&<button type="button" disabled={busy===order.id} onClick={()=>void advanceOrder(order,"preparing")}>{busy===order.id?"Updating…":"Start preparing order"}</button>}
+      {order.status==="preparing"&&<button type="button" disabled={busy===order.id} onClick={()=>void advanceOrder(order,"ready")}>{busy===order.id?"Updating…":"Mark ready for delivery"}</button>}
+      {order.status==="ready"&&<button type="button" disabled={busy===order.id} onClick={()=>void advanceOrder(order,"completed")}>{busy===order.id?"Completing…":"Confirm delivery & complete order"}</button>}
       {["confirmed","preparing","ready"].includes(order.status)&&<div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>
         {trackingId===order.id?<><span style={{fontSize:13,color:"#166534",fontWeight:700}}>Sharing live location</span><button type="button" disabled={busy===order.id} onClick={()=>void stopTracking(order)}>Stop sharing</button></>:<button type="button" disabled={busy===order.id} onClick={()=>void startTracking(order)}>{busy===order.id?"Starting…":"Start live delivery tracking"}</button>}
         {!order.customer_user_id&&<small>Customer must be signed in to view live tracking.</small>}
       </div>}
+      {order.status==="completed"&&<small>Delivery completed. Eligible loyalty points are handled automatically.</small>}
     </article>)}
   </section>;
 }
