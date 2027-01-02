@@ -23,6 +23,8 @@ type ShopProduct = {
   currency_code: string;
   image_url: string | null;
   image_urls?: string[];
+  track_inventory?: boolean;
+  stock_quantity?: number | null;
 };
 type ShopDetail = {
   business_id: string;
@@ -49,7 +51,7 @@ function ProductTile({ product, currency, quantity, onChangeQuantity }: { produc
     {currentPhoto ? <div style={{position:"relative"}}><img src={currentPhoto} alt={product.name} style={{ width: "100%", height: 150, objectFit: "cover" }} />
       {photos.length > 1 && <><button type="button" aria-label="Previous product photo" onClick={()=>setPhotoIndex(i=>(i-1+photos.length)%photos.length)} style={{position:"absolute",left:6,top:"45%",border:0,borderRadius:99,background:"#111a",color:"#fff",padding:"5px 9px"}}>‹</button><button type="button" aria-label="Next product photo" onClick={()=>setPhotoIndex(i=>(i+1)%photos.length)} style={{position:"absolute",right:6,top:"45%",border:0,borderRadius:99,background:"#111a",color:"#fff",padding:"5px 9px"}}>›</button><small style={{position:"absolute",bottom:5,right:6,background:"#111a",color:"#fff",padding:"2px 6px",borderRadius:8}}>{photoIndex+1}/{photos.length}</small></>}</div> : <div style={{ height: 70, background: "#f1f5f9", display: "grid", placeItems: "center", fontSize: 26 }}>🛍️</div>}
     {photos.length>1 && <div style={{display:"flex",gap:4,padding:"5px 6px",overflowX:"auto"}}>{photos.map((url,i)=><button type="button" key={url} onClick={()=>setPhotoIndex(i)} aria-label={`Show photo ${i+1}`} style={{padding:0,border:i===photoIndex?"2px solid #1457e8":"1px solid #ddd",borderRadius:5,background:"white",flex:"0 0 auto"}}><img src={url} alt="" style={{width:32,height:32,objectFit:"cover",display:"block",borderRadius:4}}/></button>)}</div>}
-    <div style={{ padding: 10 }}><b style={{ display: "block" }}>{product.name}</b><small style={{ color: "#667085" }}>{product.description}</small><strong style={{ display: "block", marginTop: 7, color: "#1457e8" }}>{money(product.price, product.currency_code || currency)}</strong><div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 9 }}><button type="button" aria-label={"Remove one " + product.name} onClick={() => onChangeQuantity(-1)} style={{ border: "1px solid #dbe2ef", borderRadius: 8, padding: "4px 10px", background: "#fff" }}>−</button><b>{quantity}</b><button type="button" aria-label={"Add one " + product.name} onClick={() => onChangeQuantity(1)} style={{ border: 0, borderRadius: 8, padding: "4px 10px", background: "#1457e8", color: "#fff" }}>+</button></div></div>
+    <div style={{ padding: 10 }}><b style={{ display: "block" }}>{product.name}</b><small style={{ color: "#667085" }}>{product.description}</small><strong style={{ display: "block", marginTop: 7, color: "#1457e8" }}>{money(product.price, product.currency_code || currency)}</strong>{product.track_inventory && <small style={{ display: "block", marginTop: 5, color: Number(product.stock_quantity || 0) > 0 ? "#166534" : "#b91c1c" }}>{Number(product.stock_quantity || 0) > 0 ? "In stock · " + product.stock_quantity + " available" : "Out of stock"}</small>}<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 9 }}><button type="button" aria-label={"Remove one " + product.name} disabled={quantity===0} onClick={() => onChangeQuantity(-1)} style={{ border: "1px solid #dbe2ef", borderRadius: 8, padding: "4px 10px", background: "#fff", opacity: quantity===0 ? .45 : 1 }}>−</button><b>{quantity}</b><button type="button" aria-label={"Add one " + product.name} disabled={product.track_inventory === true && quantity >= Number(product.stock_quantity || 0)} onClick={() => onChangeQuantity(1)} style={{ border: 0, borderRadius: 8, padding: "4px 10px", background: "#1457e8", color: "#fff", opacity: product.track_inventory === true && quantity >= Number(product.stock_quantity || 0) ? .45 : 1 }}>+</button></div></div>
   </article>;
 }
 
@@ -206,7 +208,9 @@ export default function CustomerBrowser({ launchSignal = 0 }: { launchSignal?: n
   const cartProducts = selected?.products.filter(product => (cart[product.id] || 0) > 0) ?? [];
   const cartTotal = cartProducts.reduce((sum, product) => sum + Number(product.price) * (cart[product.id] || 0), 0);
   const changeQuantity = (productId: string, delta: number) => setCart(current => {
-    const next = Math.max(0, Math.min(99, (current[productId] || 0) + delta));
+    const product = selected?.products.find(item => item.id === productId);
+    const maximum = product?.track_inventory ? Math.max(0, Math.min(99, Number(product.stock_quantity || 0))) : 99;
+    const next = Math.max(0, Math.min(maximum, (current[productId] || 0) + delta));
     const updated = { ...current };
     if (next === 0) delete updated[productId]; else updated[productId] = next;
     return updated;
